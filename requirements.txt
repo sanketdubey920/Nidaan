@@ -13,3 +13,4 @@ bcrypt==5.0.0
 python-multipart==0.0.34
 openpyxl==3.1.5
 psycopg2-binary==2.9.13
+3.11.11
