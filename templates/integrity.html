@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.integrity_h1 }}</h1>
+<p class="notice">{{ t.integrity_warn }}</p>
+
+<div class="table-wrap">
+  <table>
+    <caption>Closure Integrity Scores by Department and Ward Unit</caption>
+    <thead>
+      <tr>
+        <th scope="col">Department</th>
+        <th scope="col">Unit (Ward)</th>
+        <th scope="col">Closed (n)</th>
+        <th scope="col">CIS Score</th>
+        <th scope="col">Band</th>
+        <th scope="col">Boomerang</th>
+        <th scope="col">Force Closure</th>
+        <th scope="col">Template Remark</th>
+        <th scope="col">Mismatch</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in units %}
+      <tr>
+        <td>{{ u.department }}</td>
+        <td>{{ u.unit_name }}</td>
+        <td>{{ u.total_closed }}</td>
+        {% if u.suppressed %}
+          <td colspan="6"><span class="badge badge-warn">SUPPRESSED</span> {{ u.suppression_reason }}</td>
+        {% else %}
+          <td><strong>{{ u.cis_score }}</strong></td>
+          <td>
+            <span class="badge {% if u.band == 'healthy' %}badge-ok{% elif u.band == 'watch' %}badge-warn{% else %}badge-bad{% endif %}">
+              {{ u.band|upper }}
+            </span>
+          </td>
+          <td>{{ (u.boomerang_rate * 100)|round(1) }}%</td>
+          <td>{{ (u.force_closure_rate * 100)|round(1) }}%</td>
+          <td>{{ (u.template_remark_rate * 100)|round(1) }}%</td>
+          <td>{{ (u.mismatch_rate * 100)|round(1) }}%</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

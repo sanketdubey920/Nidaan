@@ -1,0 +1,29 @@
+name: NIDAAN CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check .
+      - name: Black format check
+        run: black --check .
+      - name: Run tests with coverage gate (>=85%)
+        run: pytest --cov=app --cov=api --cov=core --cov=models --cov-fail-under=85
+      - name: Security dependency audit
+        run: pip-audit -r requirements.txt

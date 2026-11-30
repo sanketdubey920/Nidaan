@@ -1,0 +1,363 @@
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  Eye,
+  EyeOff,
+  Globe,
+  KeyRound,
+  Lock,
+  LogIn,
+  Mail,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { getPortalHome, useAuth } from "../context/AuthContext";
+import { useLang } from "../context/LangContext";
+import { useTheme } from "../context/ThemeContext";
+import { NidaanLogo } from "../components/NidaanLogo";
+
+export const LoginPage: React.FC = () => {
+  const { login } = useAuth();
+  const { lang, setLang, bi } = useLang();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaImg, setCaptchaImg] = useState("");
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
+  const [showPass, setShowPass] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [forgotOpen, setForgotOpen] = useState(false);
+
+  const demoProfiles = [
+    {
+      num: "1",
+      title: bi("Administrator", "प्रशासक"),
+      subtitle: bi("Platform Governance & RBAC", "मंच शासन एवं अधिकार"),
+      username: "admin@nidaan.demo",
+      pass: "NidaanAdmin!2026",
+    },
+    {
+      num: "2",
+      title: bi("Department Official", "विभागीय अधिकारी"),
+      subtitle: bi("Dept Investigation & Actions", "विभागीय जांच एवं कार्रवाई"),
+      username: "official@nidaan.demo",
+      pass: "NidaanOfficial!2026",
+    },
+    {
+      num: "3",
+      title: bi("Analyst", "विश्लेषक"),
+      subtitle: bi("Data Upload & Pattern Analytics", "डेटा अपलोड एवं पैटर्न विश्लेषण"),
+      username: "analyst@nidaan.demo",
+      pass: "NidaanAnalyst!2026",
+    },
+  ];
+
+  const loadCaptcha = async () => {
+    try {
+      const res = await api.get<{ captcha_token: string; image_data_uri: string }>("/auth/captcha");
+      setCaptchaToken(res.data.captcha_token);
+      setCaptchaImg(res.data.image_data_uri);
+      setCaptchaAnswer("");
+    } catch {
+      // ignore initial offline error
+    }
+  };
+
+  useEffect(() => {
+    void loadCaptcha();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (username.trim().length < 3 || password.length < 6) {
+      setError(
+        bi(
+          "Please enter a valid username/email and password (min 6 characters).",
+          "कृपया मान्य उपयोगकर्ता नाम/ईमेल और पासवर्ड (न्यूनतम 6 अक्षर) दर्ज करें।"
+        )
+      );
+      return;
+    }
+    if (!captchaAnswer.trim()) {
+      setError(bi("Please enter the security CAPTCHA code.", "कृपया सुरक्षा कैप्चा कोड दर्ज करें।"));
+      return;
+    }
+    setLoading(true);
+    try {
+      const authedUser = await login(
+        username.trim(),
+        password,
+        remember,
+        captchaToken,
+        captchaAnswer.trim()
+      );
+      navigate(getPortalHome(authedUser.role), { replace: true });
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
+        bi("Invalid credentials or server unreachable.", "अमान्य क्रेडेंशियल या सर्वर अनुपलब्ध।");
+      setError(msg);
+      void loadCaptcha();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[#F8FAFC] text-slate-900">
+      <img
+        src="/images/portal-bg.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-95 dark:opacity-25 dark:invert"
+      />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/20 via-transparent to-[#F8FAFC]/30 dark:from-slate-950/80 dark:via-slate-900/75 dark:to-slate-950/85" />
+
+      <main className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="mb-3 flex w-full items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setLang(lang === "en" ? "hi" : "en")}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
+          >
+            <Globe className="h-3.5 w-3.5 text-[#0284C7]" aria-hidden="true" />
+            {lang === "en" ? "हिन्दी / EN" : "EN / हिन्दी"}
+          </button>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 shadow-xs hover:bg-slate-50"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+
+        <div className="relative mb-6 flex w-full flex-col items-center overflow-hidden rounded-xl border border-slate-200 bg-white px-5 py-4 text-center shadow-xs">
+          <img
+            src="/images/portal-bg.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-95 dark:opacity-25 dark:invert"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-white/25 dark:from-slate-900/75 dark:via-slate-900/65 dark:to-slate-900/75" />
+          <div className="relative z-10 flex flex-col items-center">
+            <NidaanLogo size={68} dark={theme === "dark"} />
+          <p className="mt-2 text-xs font-medium text-slate-600">
+            {bi("Grievance Root-Cause Intelligence Platform · निदान", "शिकायत मूल-कारण विश्लेषण मंच · निदान")}
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            {bi("NIDAAN Access Management Gateway", "निदान अभिगम प्रबंधन प्रवेश द्वार")}
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            {bi(
+              "Authorised Sign-In for Administrators, Department Officials & Analysts (Synthetic Demo)",
+              "प्रशासकों, विभागीय अधिकारियों और विश्लेषकों के लिए अधिकृत लॉग इन (कृत्रिम डेमो)"
+            )}
+          </p>
+          </div>
+        </div>
+
+        <div className="mb-4 w-full rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <KeyRound className="h-3.5 w-3.5 text-[#0284C7]" aria-hidden="true" />
+              {bi("Select Role Profile to Auto-Fill Credentials", "क्रेडेंशियल स्वतः भरने हेतु भूमिका चुनें")}
+            </span>
+            <span className="text-[11px] text-slate-400">{bi("Click to Select", "चयन करें")}</span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            {demoProfiles.map((p) => {
+              const active = selectedProfile === p.username;
+              return (
+                <button
+                  key={p.username}
+                  type="button"
+                  onClick={() => {
+                    setUsername(p.username);
+                    setPassword(p.pass);
+                    setSelectedProfile(p.username);
+                    setError(null);
+                  }}
+                  className={`rounded-lg border p-3 text-left transition-colors ${
+                    active
+                      ? "border-[#0284C7] bg-sky-50/70"
+                      : "border-slate-200 bg-white hover:border-[#0284C7] hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="text-xs font-bold text-slate-900">
+                    {p.num}. {p.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">{p.subtitle}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="w-full rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
+            {error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+              >
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700">
+                {bi("Email or Username", "ईमेल या उपयोगकर्ता नाम")}
+              </label>
+              <div className="relative mt-1">
+                <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                <input
+                  id="login-username"
+                  type="text"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={bi("Select a role above or enter official email", "ऊपर भूमिका चुनें या आधिकारिक ईमेल लिखें")}
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 focus:border-[#0284C7] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
+                {bi("Gateway Password", "गेटवे पासवर्ड")}
+              </label>
+              <div className="relative mt-1">
+                <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                <input
+                  id="login-password"
+                  type={showPass ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={bi("Enter gateway password", "गेटवे पासवर्ड दर्ज करें")}
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-10 text-sm text-slate-900 focus:border-[#0284C7] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((s) => !s)}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+                  aria-label={showPass ? "Hide password" : "Show password"}
+                >
+                  {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-captcha" className="block text-xs font-semibold text-slate-700">
+                {bi("Security CAPTCHA", "सुरक्षा कैप्चा")}
+              </label>
+              <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                {captchaImg && (
+                  <img
+                    src={captchaImg}
+                    alt="Security CAPTCHA challenge"
+                    className="h-11 w-40 rounded-lg border border-slate-300 object-cover"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => void loadCaptcha()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  aria-label="Refresh CAPTCHA"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> {bi("Refresh", "नया कोड")}
+                </button>
+                <div className="relative min-w-[140px] flex-1">
+                  <ShieldCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                  <input
+                    id="login-captcha"
+                    type="text"
+                    required
+                    maxLength={10}
+                    value={captchaAnswer}
+                    onChange={(e) => setCaptchaAnswer(e.target.value)}
+                    placeholder={bi("Enter code", "कोड लिखें")}
+                    className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm uppercase text-slate-900 focus:border-[#0284C7] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  className="rounded border-slate-300 text-[#0284C7] focus:ring-[#0284C7]"
+                />
+                {bi("Remember me", "मुझे याद रखें")}
+              </label>
+              <button
+                type="button"
+                onClick={() => setForgotOpen((f) => !f)}
+                className="font-medium text-[#0284C7] hover:underline"
+              >
+                {bi("Forgot password?", "पासवर्ड भूल गए?")}
+              </button>
+            </div>
+
+            {forgotOpen && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                {bi(
+                  "Contact your NIDAAN Platform Administrator to reset credentials securely.",
+                  "पासवर्ड रीसेट के लिए अपने निदान प्लेटफॉर्म प्रशासक से संपर्क करें।"
+                )}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0369A1] disabled:opacity-60"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              {loading
+                ? bi("Authenticating...", "सत्यापन हो रहा है...")
+                : bi("Authenticate & Access Portal", "सत्यापित करें और पोर्टल खोलें")}
+            </button>
+          </form>
+
+          <div className="mt-5 border-t border-slate-100 pt-4 text-center">
+            <p className="text-[11px] font-bold text-slate-700">
+              {bi("Synthetic Demo Gateway · Server-Enforced JWT & RBAC", "कृत्रिम डेमो गेटवे · सर्वर-सत्यापित JWT एवं RBAC")}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {bi(
+                "5 wrong password attempts lock the account for 3 hours.",
+                "5 गलत पासवर्ड प्रयासों पर खाता 3 घंटे के लिए लॉक हो जाएगा।"
+              )}
+            </p>
+            <Link to="/" className="mt-2 inline-block text-xs font-semibold text-[#0284C7] hover:underline">
+              {bi("← Back to Home", "← मुख्य पृष्ठ पर वापस जाएं")}
+            </Link>
+          </div>
+        </div>
+      </main>
+
+      <div className="relative z-10 grid h-1.5 w-full grid-cols-3">
+        <div className="bg-orange-500" />
+        <div className="bg-white" />
+        <div className="bg-green-600" />
+      </div>
+    </div>
+  );
+};

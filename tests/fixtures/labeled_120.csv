@@ -1,0 +1,121 @@
+text,language,service_category,action_type,cause_type
+"Overhead water tank pipe cracked near colony gate, water leaking onto street",en,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"पाइपलाइन फूटने से सड़क पर पानी बह रहा है और नल सूखे हैं",hi,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Gali number 3 me main paip tut gaya hai, 3 din se pani nahi",hinglish,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Handpump cylinder broken in ward park, no drinking water available",en,water,NONE,ASSET_FAILURE
+"बोरवेल की मोटर जल गई है जिससे पेयजल सप्लाई बंद है",hi,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Substation cable burnt near market, sparks seen last night",en,power,TEMPORARY_RELIEF,ASSET_FAILURE
+"बिजली के खंभे का तार टूटकर गिर गया है, तुरंत मरम्मत करें",hi,power,NONE,ASSET_FAILURE
+"Transformer oil leak ho raha hai aur fuse baar baar ud jata hai",hinglish,power,TEMPORARY_RELIEF,ASSET_FAILURE
+"Main sewer line collapsed causing backflow into houses",en,sanitation,NONE,ASSET_FAILURE
+"सड़क के बीच बड़ा गड्ढा हो गया है और डामर उखड़ गया है",hi,roads,NONE,ASSET_FAILURE
+"Culvert slab broken near bus stand, vehicles getting stuck",en,roads,NONE,ASSET_FAILURE
+"Nali ka slab tuta hua hai, ganda pani road par aa raha hai",hinglish,sanitation,TEMPORARY_RELIEF,ASSET_FAILURE
+"Water valve chamber damaged, pressure zero in tail-end houses",en,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"हैंडपंप की चेन और रॉड टूट गई है, पानी नहीं निकलता",hi,water,NONE,ASSET_FAILURE
+"Streetlight pole wiring short circuit near school gate",en,roads,NONE,ASSET_FAILURE
+"Pumping station ka starter kharab ho gaya hai",hinglish,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Distribution box rusted and sparking during rain",en,power,NONE,ASSET_FAILURE
+"पेयजल टंकी का वॉल्व खराब होने से आपूर्ति बाधित है",hi,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Road surface washed away completely after drain burst",en,roads,NONE,ASSET_FAILURE
+"Motor pump jal gaya hai, tanker se kam chala rahe hain",hinglish,water,TEMPORARY_RELIEF,ASSET_FAILURE
+"Transformer overloaded every evening between 7pm and 10pm in summer",en,power,TEMPORARY_RELIEF,CAPACITY_GAP
+"गर्मी में लोड बढ़ने से ट्रांसफार्मर बार-बार ट्रिप हो रहा है, क्षमता बढ़ाएं",hi,power,TEMPORARY_RELIEF,CAPACITY_GAP
+"Ward me abadi badh gayi hai lekin pani ki tanki chhoti hai, pressure kam hai",hinglish,water,TEMPORARY_RELIEF,CAPACITY_GAP
+"Existing 100 kVA transformer cannot handle peak evening residential load",en,power,NONE,CAPACITY_GAP
+"बढ़ती आबादी के कारण पेयजल आपूर्ति अपर्याप्त है, अतिरिक्त पंप लगाएं",hi,water,NONE,CAPACITY_GAP
+"Low voltage problem across entire sector due to undersized feeder",en,power,NONE,CAPACITY_GAP
+"Substation par load zyada hai, roz shaam ko bijli katoti hoti hai",hinglish,power,NONE,CAPACITY_GAP
+"Water supply duration is only 20 minutes because overhead tank capacity is small",en,water,TEMPORARY_RELIEF,CAPACITY_GAP
+"नाली की चौड़ाई कम होने से बारिश में पानी ओवरफ्लो हो जाता है",hi,sanitation,NONE,CAPACITY_GAP
+"Booster pump capacity insufficient for upper floor houses in ward",en,water,NONE,CAPACITY_GAP
+"Peak hours me voltage itna kam rehta hai ki motor nahi chalti",hinglish,power,NONE,CAPACITY_GAP
+"Drainage network overloaded during monsoon, needs wider storm drain",en,sanitation,NONE,CAPACITY_GAP
+"ट्रांसफार्मर की क्षमता 63 से बढ़ाकर 100 केवीए करने की आवश्यकता है",hi,power,NONE,CAPACITY_GAP
+"Single borewell serving 400 households, water runs out in 15 minutes",en,water,TEMPORARY_RELIEF,CAPACITY_GAP
+"Ward me kachra gaadi ek hi hai, doosri gaadi ki zarurat hai",hinglish,sanitation,NONE,CAPACITY_GAP
+"Clinic waiting hall too small for daily OPD crowd, need extra counter",en,health,NONE,CAPACITY_GAP
+"बिजली की मांग बढ़ने से फीडर ओवरलोड हो रहा है",hi,power,NONE,CAPACITY_GAP
+"Storage reservoir fills too slowly to meet morning demand",en,water,NONE,CAPACITY_GAP
+"Transformer overload ki wajah se roz raat ko supply band hoti hai",hinglish,power,TEMPORARY_RELIEF,CAPACITY_GAP
+"Primary health centre lacks beds for seasonal fever surge",en,health,NONE,CAPACITY_GAP
+"Complaint closed as resolved without visiting site or calling citizen",en,water,NONE,PROCESS_GAP
+"बिना मौके पर गए शिकायत को बलपूर्वक बंद कर दिया गया",hi,roads,NONE,PROCESS_GAP
+"Meri shikayat bina kaam kiye force close kar di gayi",hinglish,sanitation,NONE,PROCESS_GAP
+"Generic closure remark pasted without fixing the actual pothole",en,roads,NONE,PROCESS_GAP
+"समस्या का समाधान नहीं हुआ फिर भी पोर्टल पर निराकृत दिखा दिया",hi,water,NONE,PROCESS_GAP
+"Ticket closed with copy paste remark while drain is still blocked",en,sanitation,NONE,PROCESS_GAP
+"Bina jaanch ke shikayat band kar di, dobara kholni padi",hinglish,power,NONE,PROCESS_GAP
+"Closed ticket states work done but street remains dark at night",en,roads,NONE,PROCESS_GAP
+"शिकायतकर्ता से संपर्क किए बिना ही प्रकरण समाप्त कर दिया गया",hi,welfare,NONE,PROCESS_GAP
+"Force closed my water complaint with standard template message",en,water,NONE,PROCESS_GAP
+"Portel par resolved likha hai par bijli abhi bhi band hai",hinglish,power,NONE,PROCESS_GAP
+"Repeatedly closing sanitation tickets without field inspection",en,sanitation,NONE,PROCESS_GAP
+"नियमानुसार निराकरण लिखकर बिना सुधार के शिकायत बंद की गई",hi,roads,NONE,PROCESS_GAP
+"Closure remark says budget approved when complaint was about garbage pickup",en,sanitation,NONE,PROCESS_GAP
+"Har baar ek hi template remark daal kar ticket band kar dete hain",hinglish,water,NONE,PROCESS_GAP
+"Verification step skipped before marking grievance resolved",en,power,NONE,PROCESS_GAP
+"कागजों में काम पूरा दिखा दिया लेकिन सड़क पर गड्ढा जस का तस है",hi,roads,NONE,PROCESS_GAP
+"Complaint force closed at L1 without resolving root issue",en,water,NONE,PROCESS_GAP
+"Bina field visit kiye closure remark update kar diya",hinglish,sanitation,NONE,PROCESS_GAP
+"Ticket marked resolved with unrelated remarks",en,health,NONE,PROCESS_GAP
+"No sanitation worker assigned to ward sector C for past two weeks",en,sanitation,NONE,STAFF_RESOURCE
+"वार्ड में सफाई कर्मचारी नहीं आने से कचरा जमा हो गया है",hi,sanitation,NONE,STAFF_RESOURCE
+"Lineman ki kami ki wajah se bijli complaint 4 din se pending hai",hinglish,power,NONE,STAFF_RESOURCE
+"Doctor absent at ward dispensary for three consecutive days",en,health,NONE,STAFF_RESOURCE
+"फील्ड स्टाफ की कमी के कारण पाइपलाइन मरम्मत में देरी हो रही है",hi,water,NONE,STAFF_RESOURCE
+"Only one meter reader for 5 wards, billing backlog piling up",en,power,NONE,STAFF_RESOURCE
+"Safai karamchari chutti par hain, koi vikalp nahi bheja gaya",hinglish,sanitation,NONE,STAFF_RESOURCE
+"Maintenance crew unavailable to operate valve on morning shift",en,water,NONE,STAFF_RESOURCE
+"स्वास्थ्य केंद्र में नर्स और फार्मासिस्ट के पद खाली हैं",hi,health,NONE,STAFF_RESOURCE
+"Fogging team has not visited ward due to staff shortage",en,health,NONE,STAFF_RESOURCE
+"Ward office me operator nahi hai, form jama nahi ho rahe",hinglish,welfare,NONE,STAFF_RESOURCE
+"Garbage collection delayed because driver post is vacant",en,sanitation,NONE,STAFF_RESOURCE
+"बिजली सुधार दल में कर्मचारियों की भारी कमी है",hi,power,NONE,STAFF_RESOURCE
+"Plumber team overwhelmed with pending leak repair queue",en,water,NONE,STAFF_RESOURCE
+"Kachra uthane wale staff ki sankhya bahut kam hai",hinglish,sanitation,NONE,STAFF_RESOURCE
+"Inspection engineer post vacant for two months in zone",en,roads,NONE,STAFF_RESOURCE
+"पशु चिकित्सा केंद्र में डॉक्टर उपलब्ध नहीं हैं",hi,health,NONE,STAFF_RESOURCE
+"No technician available on weekend shift for pump operation",en,water,NONE,STAFF_RESOURCE
+"Staff shortage ke karan pending shikayatein badh rahi hain",hinglish,sanitation,NONE,STAFF_RESOURCE
+"Field team not deployed despite repeated escalation",en,roads,NONE,STAFF_RESOURCE
+"Pension form rejected as ineligible without telling which document is missing",en,welfare,INFORMATION,INFORMATION_GAP
+"योजना की पात्रता और आवश्यक दस्तावेजों की जानकारी नहीं दी गई",hi,welfare,INFORMATION,INFORMATION_GAP
+"Mera ration card form apatr bata kar reject kar diya, niyam kya hai",hinglish,welfare,NONE,INFORMATION_GAP
+"Applicant unaware of income certificate requirement for scholarship",en,welfare,INFORMATION,INFORMATION_GAP
+"आवेदन अस्वीकृत होने का स्पष्ट कारण पोर्टल पर नहीं लिखा है",hi,welfare,NONE,INFORMATION_GAP
+"No clarity on eligibility rules for widow pension scheme",en,welfare,INFORMATION,INFORMATION_GAP
+"Patrata niyam aur dastavez ki suchi ward office me nahi lagi hai",hinglish,welfare,INFORMATION,INFORMATION_GAP
+"Rejected for wrong form category, citizen was not guided at intake",en,welfare,NONE,INFORMATION_GAP
+"वृद्धावस्था पेंशन के लिए कौन से कागज चाहिए इसकी जानकारी नहीं मिली",hi,welfare,INFORMATION,INFORMATION_GAP
+"Ration card KYC deadline not communicated to ward residents",en,welfare,INFORMATION,INFORMATION_GAP
+"Yojana ka labh kisko milega iski jankari clear nahi hai",hinglish,welfare,NONE,INFORMATION_GAP
+"Citizens repeatedly applying under wrong welfare head due to unclear FAQ",en,welfare,INFORMATION,INFORMATION_GAP
+"दस्तावेज अपूर्ण बताकर आवेदन खारिज हुआ पर कौन सा दस्तावेज कम है नहीं बताया",hi,welfare,NONE,INFORMATION_GAP
+"Ineligible rejection notice lacks plain-language explanation",en,welfare,INFORMATION,INFORMATION_GAP
+"Form bharne ki prakriya aur patrata shartein samajh nahi aati",hinglish,welfare,NONE,INFORMATION_GAP
+"Water connection fee structure not displayed at facilitation counter",en,water,INFORMATION,INFORMATION_GAP
+"योजना में नाम जोड़ने की समय-सीमा की सूचना नागरिकों को नहीं दी गई",hi,welfare,INFORMATION,INFORMATION_GAP
+"No guidance provided on re-applying after document correction",en,welfare,INFORMATION,INFORMATION_GAP
+"Ration dealer ne niyam bataye bina naam kaat diya",hinglish,welfare,NONE,INFORMATION_GAP
+"Beneficiary list criteria unclear to applicants in ward",en,welfare,INFORMATION,INFORMATION_GAP
+"PDS ration quota mismatch affecting multiple wards under same circular",en,welfare,NONE,POLICY_GAP
+"राशन वितरण के नए नियम से पूरे जिले के कई वार्डों में समस्या आ रही है",hi,welfare,NONE,POLICY_GAP
+"Sabhi ward me pension kist band ho gayi hai, shasan star se niyam badla hai",hinglish,welfare,NONE,POLICY_GAP
+"Systemic billing tariff anomaly impacting six adjacent wards",en,power,NONE,POLICY_GAP
+"योजना के बजट आवंटन में नीतिगत बदलाव के कारण भुगतान रुका है",hi,welfare,NONE,POLICY_GAP
+"Ward-level officers cannot resolve because state portal rule blocks update",en,welfare,NONE,POLICY_GAP
+"Kai wardo me ek hi tarah ki ration quota katoti ki shikayat hai",hinglish,welfare,NONE,POLICY_GAP
+"Uniform water tariff revision needed across all municipal wards",en,water,NONE,POLICY_GAP
+"स्थानीय स्तर पर समाधान संभव नहीं, राज्य स्तरीय नीति संशोधन आवश्यक है",hi,welfare,NONE,POLICY_GAP
+"Multiple wards facing identical housing subsidy freeze pending state order",en,welfare,NONE,POLICY_GAP
+"Poore kshetra me gehu quota kam kar diya gaya hai, policy review chahiye",hinglish,welfare,NONE,POLICY_GAP
+"Cross-ward street vendor licensing rule conflict needs municipal resolution",en,roads,NONE,POLICY_GAP
+"कई वार्डों में एक साथ पेंशन पोर्टल त्रुटि आ रही है",hi,welfare,NONE,POLICY_GAP
+"L1 and L2 offices closing systemic ration complaints without policy fix",en,welfare,NONE,POLICY_GAP
+"Sabhi wardo me ek sath bijli surcharge badh gaya hai",hinglish,power,NONE,POLICY_GAP
+"Inter-departmental jurisdiction gap on highway drain maintenance across wards",en,sanitation,NONE,POLICY_GAP
+"सभी वार्डों में दवा वितरण मानदंड बदलने की मांग उठ रही है",hi,health,NONE,POLICY_GAP
+"Statewide eligibility cap causing recurring rejections in every ward",en,welfare,NONE,POLICY_GAP
+"Kai wardo ke kotedar ek hi niyam ka hawala dekar ration kam de rahe hain",hinglish,welfare,NONE,POLICY_GAP
+"Policy circular ambiguity on free tanker supply criteria across city",en,water,NONE,POLICY_GAP

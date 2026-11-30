@@ -1,0 +1,18 @@
+[
+  {
+    "intervention_id": "INT-001",
+    "ward": "SYN-W01",
+    "control_ward": "SYN-W13",
+    "service_category": "water",
+    "intervention_date": "2026-08-15",
+    "description": "Permanent main pipeline joint replacement in SYN-W01"
+  },
+  {
+    "intervention_id": "INT-002",
+    "ward": "SYN-W03",
+    "control_ward": "SYN-W14",
+    "service_category": "welfare",
+    "intervention_date": "2026-08-20",
+    "description": "Ward facilitation desk & bilingual eligibility checklist"
+  }
+]

@@ -1,0 +1,49 @@
+# Prevention playbook and verification checklists by root-cause type
+ASSET_FAILURE:
+  action_type: ROOT_REPAIR
+  recommended_action: "Schedule physical asset inspection and permanent repair/replacement (pipeline, pump, or transformer) instead of repeated temporary relief."
+  verify_checklist:
+    - "Confirm physical site inspection completed with geo-tagged repair log."
+    - "Verify pressure/voltage stability for 7 consecutive days post-repair."
+    - "Monitor ward for zero repeat complaints over next 30 days."
+
+CAPACITY_GAP:
+  action_type: ESCALATION
+  recommended_action: "Escalate for infrastructure capacity upgrade (higher-rating transformer, booster pump, or storage augmentation)."
+  verify_checklist:
+    - "Assess peak-hour load vs rated capacity at the ward node."
+    - "Log interim load-balancing schedule while upgrade is sanctioned."
+    - "Track repeat-complaint drop after capacity augmentation."
+
+PROCESS_GAP:
+  action_type: ESCALATION
+  recommended_action: "Audit unit-level closure workflow; prohibit force-closure without documented field verification and citizen-specific closure remarks."
+  verify_checklist:
+    - "Sample 10 recent closures from the unit for remark-to-complaint match."
+    - "Replace generic template remarks with specific resolution steps."
+    - "Confirm boomerang rate drops below 10% in the next 30-day window."
+
+STAFF_RESOURCE:
+  action_type: ESCALATION
+  recommended_action: "Reallocate field maintenance crew or schedule dedicated ward-level camp to clear operational backlog."
+  verify_checklist:
+    - "Verify field crew roster allocation for the affected ward."
+    - "Confirm pending backlog age drops below SLA threshold."
+    - "Check that citizen-facing status updates are timely."
+
+INFORMATION_GAP:
+  action_type: INFORMATION
+  recommended_action: "Publish clear eligibility/document checklist and send citizen-friendly closure explanation at intake and closure."
+  closure_explanation_template: "Your application was marked ineligible because {reason_placeholder}. Required criteria: {criteria_placeholder}. You may re-apply at the ward facilitation desk with valid documents."
+  verify_checklist:
+    - "Verify closure notice states exact missing document or eligibility rule in plain Hindi/English."
+    - "Ensure ward facilitation desk has updated scheme FAQ."
+    - "Track whether repeat ineligible filings drop in the next 4 weeks."
+
+POLICY_GAP:
+  action_type: ESCALATION
+  recommended_action: "Escalate multi-ward systemic pattern to L3/L4 policy level for rule clarification, budget sanction, or scheme revision."
+  verify_checklist:
+    - "Compile multi-ward evidence brief for District Collector / State Dept."
+    - "Confirm L1/L2 units stop closing systemic cases as local isolated tickets."
+    - "Track cross-ward repeat rate after policy circular is issued."

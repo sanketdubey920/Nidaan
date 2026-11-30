@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.dash_h1 }}</h1>
+<p>{{ t.dash_desc }}</p>
+
+<section aria-labelledby="alerts-sec">
+  <h2 id="alerts-sec">{{ t.alerts_heading }}</h2>
+  <div class="grid" aria-live="polite">
+    <div class="card">
+      <h3>EWMA Burst Alerts ({{ burst_alerts|length }})</h3>
+      {% if burst_alerts %}
+        <ul>
+          {% for a in burst_alerts %}
+            <li><strong>{{ a.ward }} ({{ a.service_category }})</strong>: {{ a.explanation }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No active burst alerts.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Escalation Radar ({{ escalations|length }})</h3>
+      {% if escalations %}
+        <ul>
+          {% for e in escalations %}
+            <li><strong>{{ e.concept_tag }}</strong> ({{ e.ward_count }} wards): {{ e.explanation }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No policy-gap escalations flagged.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Cross-Dept Lag &amp; Silent Areas</h3>
+      {% for h in cross_hints[:2] %}
+        <p><span class="badge badge-info">HYPOTHESIS</span> {{ h.explanation }}</p>
+      {% endfor %}
+      {% for s in silent_areas[:2] %}
+        <p><span class="badge badge-warn">SILENT WARD</span> {{ s.explanation }}</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="cases-sec">
+  <h2 id="cases-sec">{{ t.cases_heading }} ({{ cases|length }})</h2>
+
+  <div class="grid">
+    {% for c in cases[:6] %}
+    <article class="card">
+      <h3>
+        <a href="/cases/{{ c.case_id }}?lang={{ lang }}">{{ c.case_id }} · {{ c.ward }} ({{ c.service_category }})</a>
+      </h3>
+      <p>
+        <span class="badge badge-info">{{ t.priority_label }}: {{ c.priority.total_score }}</span>
+        <span class="badge {% if c.cause.low_confidence %}badge-warn{% else %}badge-ok{% endif %}">
+          {{ c.cause.cause_type.value }} ({{ (c.cause.confidence * 100)|round(0)|int }}%)
+        </span>
+        {% if c.symptom_loop %}
+          <span class="badge badge-bad">SYMPTOM-LOOP</span>
+        {% endif %}
+      </p>
+      <p>{{ c.why_text }}</p>
+      <p><strong>Priority factors:</strong> distinct={{ c.priority.distinct_complainants_factor }}, boomerang={{ c.priority.boomerang_factor }}, criticality={{ c.priority.criticality }}, age={{ c.priority.age_factor }}</p>
+      <p><a class="btn btn-primary" href="/cases/{{ c.case_id }}?lang={{ lang }}">{{ t.view_case }}</a></p>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <caption>All Prioritised Issue Cases (Data Table)</caption>
+      <thead>
+        <tr>
+          <th scope="col">Case ID</th>
+          <th scope="col">Ward</th>
+          <th scope="col">Service</th>
+          <th scope="col">Distinct / Total</th>
+          <th scope="col">Boomerangs</th>
+          <th scope="col">Root Cause</th>
+          <th scope="col">Priority</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cases %}
+        <tr>
+          <td><a href="/cases/{{ c.case_id }}?lang={{ lang }}">{{ c.case_id }}</a></td>
+          <td>{{ c.ward }}</td>
+          <td>{{ c.service_category }}</td>
+          <td>{{ c.distinct_complainants }} / {{ c.complaint_count }}</td>
+          <td>{{ c.boomerang_count }}</td>
+          <td>{{ c.cause.cause_type.value }} ({{ c.cause.confidence }})</td>
+          <td>{{ c.priority.total_score }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

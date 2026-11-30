@@ -1,0 +1,21 @@
+ward,ward_name,district,population,is_synthetic
+SYN-W01,Synthetic Ward 01,Synthetic District North,17648,true
+SYN-W02,Synthetic Ward 02,Synthetic District North,14819,true
+SYN-W03,Synthetic Ward 03,Synthetic District North,23012,true
+SYN-W04,Synthetic Ward 04,Synthetic District North,22024,true
+SYN-W05,Synthetic Ward 05,Synthetic District North,21314,true
+SYN-W06,Synthetic Ward 06,Synthetic District South,18572,true
+SYN-W07,Synthetic Ward 07,Synthetic District South,17358,true
+SYN-W08,Synthetic Ward 08,Synthetic District South,31870,true
+SYN-W09,Synthetic Ward 09,Synthetic District South,16848,true
+SYN-W10,Synthetic Ward 10,Synthetic District South,27825,true
+SYN-W11,Synthetic Ward 11,Synthetic District East,15041,true
+SYN-W12,Synthetic Ward 12,Synthetic District East,14976,true
+SYN-W13,Synthetic Ward 13,Synthetic District East,17070,true
+SYN-W14,Synthetic Ward 14,Synthetic District East,21164,true
+SYN-W15,Synthetic Ward 15,Synthetic District East,21623,true
+SYN-W16,Synthetic Ward 16,Synthetic District West,30559,true
+SYN-W17,Synthetic Ward 17,Synthetic District West,14869,true
+SYN-W18,Synthetic Ward 18,Synthetic District West,20515,true
+SYN-W19,Synthetic Ward 19,Synthetic District West,42000,true
+SYN-W20,Synthetic Ward 20,Synthetic District West,31856,true

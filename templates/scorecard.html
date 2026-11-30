@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.scorecard_h1 }}</h1>
+<p class="notice"><strong>Demo Data:</strong> All metrics below reflect synthetic de-identified data ({{ scorecard.demo_data }}).</p>
+
+<div class="table-wrap">
+  <table>
+    <caption>Five Success Measures &amp; Definitions</caption>
+    <thead>
+      <tr>
+        <th scope="col">Measure</th>
+        <th scope="col">Value</th>
+        <th scope="col">Definition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Macro-F1 (Cause Tagging)</td>
+        <td><strong>{{ scorecard.macro_f1 }}</strong></td>
+        <td>{{ scorecard.definitions.macro_f1 }}</td>
+      </tr>
+      <tr>
+        <td>Officer Acceptance Rate</td>
+        <td><strong>{{ (scorecard.acceptance_rate * 100)|round(1) }}%</strong></td>
+        <td>{{ scorecard.definitions.acceptance_rate }}</td>
+      </tr>
+      <tr>
+        <td>Repeat Complaint Rate (30d)</td>
+        <td><strong>{{ (scorecard.repeat_rate * 100)|round(1) }}%</strong></td>
+        <td>{{ scorecard.definitions.repeat_rate }}</td>
+      </tr>
+      <tr>
+        <td>Time-to-Identify Lead Time</td>
+        <td><strong>{{ scorecard.time_to_identify_lead_weeks }} weeks</strong></td>
+        <td>{{ scorecard.definitions.time_to_identify_lead_weeks }}</td>
+      </tr>
+      <tr>
+        <td>Action Closure Rate</td>
+        <td><strong>{{ (scorecard.action_closure_rate * 100)|round(1) }}%</strong></td>
+        <td>{{ scorecard.definitions.action_closure_rate }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

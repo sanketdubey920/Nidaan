@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body {
+    font-family: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, "Nirmala UI", "Noto Sans Devanagari", sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  html.dark,
+  html.dark body {
+    background-color: #0b1120;
+    color: #f1f5f9;
+  }
+
+  /* Global dark-mode surface, badge, border, chart, and control harmony */
+  html.dark .bg-white {
+    background-color: #111827 !important;
+  }
+  html.dark .bg-slate-50,
+  html.dark .bg-slate-100,
+  html.dark .bg-\[\#F8FAFC\] {
+    background-color: #0f172a !important;
+  }
+  html.dark .bg-slate-200\/70 {
+    background-color: #1e293b !important;
+  }
+  html.dark .bg-sky-50,
+  html.dark .bg-sky-50\/70 {
+    background-color: #0c2d48 !important;
+  }
+  html.dark .bg-emerald-50 {
+    background-color: #064e3b !important;
+  }
+  html.dark .bg-amber-50 {
+    background-color: #451a03 !important;
+  }
+  html.dark .bg-red-50 {
+    background-color: #450a0a !important;
+  }
+  html.dark .border-slate-200,
+  html.dark .border-slate-100,
+  html.dark .border-slate-300 {
+    border-color: #1e293b !important;
+  }
+  html.dark .border-amber-300,
+  html.dark .border-amber-200 {
+    border-color: #78350f !important;
+  }
+  html.dark .border-emerald-200 {
+    border-color: #065f46 !important;
+  }
+  html.dark .border-sky-200 {
+    border-color: #075985 !important;
+  }
+  html.dark .border-red-200 {
+    border-color: #7f1d1d !important;
+  }
+  html.dark .text-slate-900,
+  html.dark .text-slate-800 {
+    color: #f1f5f9 !important;
+  }
+  html.dark .text-slate-700,
+  html.dark .text-slate-600 {
+    color: #cbd5e1 !important;
+  }
+  html.dark .text-slate-500 {
+    color: #94a3b8 !important;
+  }
+  html.dark .text-emerald-700,
+  html.dark .text-emerald-800 {
+    color: #34d399 !important;
+  }
+  html.dark .text-emerald-950,
+  html.dark .text-emerald-900 {
+    color: #a7f3d0 !important;
+  }
+  html.dark .text-amber-950,
+  html.dark .text-amber-900,
+  html.dark .text-amber-800,
+  html.dark .text-amber-700 {
+    color: #fde68a !important;
+  }
+  html.dark .text-sky-950 {
+    color: #bae6fd !important;
+  }
+  html.dark .text-red-800,
+  html.dark .text-red-900 {
+    color: #fca5a5 !important;
+  }
+  html.dark .text-\[\#0284C7\] {
+    color: #38bdf8 !important;
+  }
+  html.dark input,
+  html.dark select,
+  html.dark textarea {
+    background-color: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-color: #334155 !important;
+  }
+  html.dark tr:hover {
+    background-color: #1e293b !important;
+  }
+  html.dark .recharts-text {
+    fill: #cbd5e1 !important;
+  }
+  html.dark .recharts-cartesian-grid line {
+    stroke: #334155 !important;
+  }
+
+  :focus-visible {
+    outline: 2px solid #059669;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  aside, header, .no-print {
+    display: none !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

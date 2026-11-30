@@ -1,0 +1,30 @@
+[project]
+name = "nidaan"
+version = "1.0.0"
+description = "NIDAAN — Grievance Root-Cause Intelligence and Repeat-Complaint Prevention"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP"]
+ignore = ["E501", "B008"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.coverage.run]
+source = ["app", "api", "core", "models"]
+omit = ["tests/*", ".venv/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true

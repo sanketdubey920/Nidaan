@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ case.case_id }} — {{ case.ward }} ({{ case.service_category }})</h1>
+<p>{{ case.why_text }}</p>
+
+<div class="grid">
+  <section class="card" aria-labelledby="cause-h">
+    <h2 id="cause-h">{{ t.cause_label }} &amp; Playbook</h2>
+    <p><strong>Cause:</strong> {{ case.cause.cause_type.value }} | <strong>Action:</strong> {{ case.cause.action_type.value }}</p>
+    <p><strong>{{ t.confidence_label }}:</strong> {{ case.cause.confidence }} — {{ case.cause.verification_note }}</p>
+    <p><strong>Recommended Action:</strong> {{ case.cause.recommended_action }}</p>
+    {% if case.cause.closure_explanation_template %}
+      <p class="notice"><strong>Closure Explanation Template:</strong> {{ case.cause.closure_explanation_template }}</p>
+    {% endif %}
+    <h3>Field Verification Checklist</h3>
+    <ul>
+      {% for item in case.cause.verify_checklist %}
+        <li>{{ item }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="prio-h">
+    <h2 id="prio-h">{{ t.priority_label }}: {{ case.priority.total_score }}</h2>
+    <ul>
+      <li>Distinct complainants factor ln(1+n): {{ case.priority.distinct_complainants_factor }} ({{ case.distinct_complainants }} distinct)</li>
+      <li>Boomerang factor (1+b): {{ case.priority.boomerang_factor }} ({{ case.boomerang_count }} boomerangs)</li>
+      <li>Service criticality: {{ case.priority.criticality }}</li>
+      <li>Age factor (1+days/30): {{ case.priority.age_factor }} ({{ case.age_days }} days)</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card" aria-labelledby="ev-h">
+  <h2 id="ev-h">PII-Redacted Evidence Snippets</h2>
+  <ul>
+    {% for s in case.evidence_snippets %}
+      <li>{{ s }}</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card" aria-labelledby="fb-h">
+  <h2 id="fb-h">Officer Decision (Human-in-the-Loop)</h2>
+  <form id="feedback-form">
+    <div class="form-row">
+      <label for="fb-reason">{{ t.reason_label }}</label>
+      <input id="fb-reason" name="reason" type="text" required minlength="3" maxlength="500" placeholder="Enter field verification note or rejection reason">
+    </div>
+    <div class="form-row">
+      <label for="fb-completed">
+        <input id="fb-completed" type="checkbox"> Preventive action already completed
+      </label>
+    </div>
+    <button type="button" class="btn btn-accept" onclick="sendFeedback('ACCEPT')">{{ t.accept_btn }}</button>
+    <button type="button" class="btn btn-reject" onclick="sendFeedback('REJECT')">{{ t.reject_btn }}</button>
+  </form>
+  <p id="fb-status" aria-live="polite"></p>
+  {% if feedbacks %}
+    <h3>Recorded Decisions</h3>
+    <ul>
+      {% for fb in feedbacks %}
+        <li>{{ fb.timestamp }} — <strong>{{ fb.decision.value }}</strong>: {{ fb.reason }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<script>
+async function sendFeedback(decision) {
+  const reason = document.getElementById("fb-reason").value.trim();
+  const completed = document.getElementById("fb-completed").checked;
+  const statusEl = document.getElementById("fb-status");
+  if (reason.length < 3) {
+    statusEl.textContent = "Please enter a reason (at least 3 characters).";
+    return;
+  }
+  const resp = await fetch("/api/cases/{{ case.case_id }}/feedback", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({decision, reason, action_completed: completed})
+  });
+  const data = await resp.json();
+  statusEl.textContent = resp.ok ? `Saved: ${data.decision} (${data.timestamp})` : (data.detail || "Error saving feedback.");
+}
+</script>
+{% endblock %}

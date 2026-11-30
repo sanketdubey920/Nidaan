@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.brief_h1 }}</h1>
+<p class="no-print"><button type="button" class="btn btn-primary" onclick="window.print()">Print Brief</button></p>
+
+<div class="table-wrap">
+  <table>
+    <caption>Top 5 Priority Issue Cases</caption>
+    <thead>
+      <tr>
+        <th scope="col">Case</th>
+        <th scope="col">Ward / Service</th>
+        <th scope="col">Root Cause</th>
+        <th scope="col">Recommended Prevention Action</th>
+        <th scope="col">Priority</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for c in top_cases %}
+      <tr>
+        <td>{{ c.case_id }}</td>
+        <td>{{ c.ward }} / {{ c.service_category }}</td>
+        <td>{{ c.cause.cause_type.value }} ({{ c.cause.confidence }})</td>
+        <td>{{ c.cause.recommended_action }}</td>
+        <td>{{ c.priority.total_score }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="grid">
+  <section class="card" aria-labelledby="b-alerts">
+    <h2 id="b-alerts">Active Burst Alerts</h2>
+    <ul>
+      {% for a in burst_alerts %}
+        <li>{{ a.ward }} ({{ a.service_category }}): {{ a.explanation }}</li>
+      {% else %}
+        <li>None</li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="card" aria-labelledby="b-esc">
+    <h2 id="b-esc">Policy Escalation Candidates</h2>
+    <ul>
+      {% for e in escalations %}
+        <li>{{ e.concept_tag }}: {{ e.explanation }}</li>
+      {% else %}
+        <li>None</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

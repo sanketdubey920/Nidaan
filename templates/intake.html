@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.intake_h1 }}</h1>
+<p>{{ t.intake_desc }}</p>
+
+<section class="card" aria-labelledby="intake-form-h">
+  <h2 id="intake-form-h">Check New Complaint</h2>
+  <form id="intake-form">
+    <div class="form-row">
+      <label for="in-ward">Ward</label>
+      <select id="in-ward" name="ward">
+        {% for w in wards %}
+          <option value="{{ w.ward }}">{{ w.ward }} — {{ w.district }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="in-service">Service Category</label>
+      <select id="in-service" name="service_category">
+        <option value="water">water</option>
+        <option value="power">power</option>
+        <option value="roads">roads</option>
+        <option value="sanitation">sanitation</option>
+        <option value="welfare">welfare</option>
+        <option value="health">health</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label for="in-text">Complaint Text (Hindi / English / Hinglish)</label>
+      <textarea id="in-text" name="text" rows="3" required minlength="5" maxlength="2000" placeholder="e.g. Main water pipeline phati hai, pani nahi aa raha"></textarea>
+    </div>
+    <button type="button" class="btn btn-primary" onclick="checkIntake()">{{ t.submit_btn }}</button>
+  </form>
+  <div id="intake-result" class="notice" style="margin-top:1rem;" aria-live="polite"></div>
+</section>
+
+<script>
+async function checkIntake() {
+  const payload = {
+    ward: document.getElementById("in-ward").value,
+    service_category: document.getElementById("in-service").value,
+    text: document.getElementById("in-text").value.trim()
+  };
+  const out = document.getElementById("intake-result");
+  const resp = await fetch("/api/intake/check", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+  out.textContent = resp.ok ? `${data.message} (similarity=${data.similarity ?? 0})` : (data.detail || "Validation error");
+}
+</script>
+{% endblock %}

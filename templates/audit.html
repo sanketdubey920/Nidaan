@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.audit_h1 }}</h1>
+
+<section class="card" aria-labelledby="mc-h">
+  <h2 id="mc-h">Model Card Summary</h2>
+  <ul>
+    <li><strong>Purpose:</strong> Decision-support analytics for recurring grievance detection, root-cause tagging, and repeat-complaint prevention.</li>
+    <li><strong>Human-in-the-Loop:</strong> All recommendations require human review; zero automated adverse action against citizens or officers.</li>
+    <li><strong>Limits:</strong> Trained on synthetic de-identified data; low confidence (&lt;0.50) explicitly triggers "field verification needed".</li>
+  </ul>
+</section>
+
+<div class="table-wrap">
+  <table>
+    <caption>Append-Only PII-Free Audit Log</caption>
+    <thead>
+      <tr>
+        <th scope="col">Timestamp (UTC)</th>
+        <th scope="col">Event</th>
+        <th scope="col">Entity</th>
+        <th scope="col">Summary</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entry in audit_log %}
+      <tr>
+        <td>{{ entry.timestamp }}</td>
+        <td>{{ entry.event_type }}</td>
+        <td>{{ entry.entity_id }}</td>
+        <td>{{ entry.summary }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

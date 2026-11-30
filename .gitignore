@@ -1,0 +1,45 @@
+# Environments & Secrets
+.env
+.env.local
+.env.*.local
+
+# Python & Virtual Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.ruff_cache/
+
+# Model Weights & Large Data
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.bin
+*.safetensors
+*.h5
+models/weights/
+
+# Runtime Audit, DB & Feedback Logs
+data/nidaan.db
+data/runtime_audit.jsonl
+data/runtime_feedback.jsonl
+data/runtime_interventions.jsonl
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

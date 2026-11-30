@@ -1,0 +1,136 @@
+# Domain concept lexicon for NIDAAN (post-normalisation tokens -> concept tags)
+WATER:
+  - pani
+  - water
+  - jal
+  - nal
+  - nali
+  - supply
+  - peene
+  - pine
+  - drinking
+  - tap
+PIPELINE:
+  - pipe
+  - pipeline
+  - paip
+  - paipline
+  - leakage
+  - likaj
+  - phati
+  - fati
+  - tuti
+  - broken
+  - burst
+  - valve
+  - main
+NO_SUPPLY:
+  - nahi
+  - nahin
+  - band
+  - dry
+  - zero
+  - bilkul
+  - dinon
+  - dino
+  - weeks
+  - stopped
+  - ruk
+TANKER:
+  - tanker
+  - tenkar
+  - bhejo
+  - bheja
+  - temporary
+  - asthai
+PUMP:
+  - pump
+  - pamp
+  - motor
+  - motar
+  - borewell
+  - tubewell
+  - booster
+TRANSFORMER:
+  - transformer
+  - transfarmer
+  - dp
+  - sub-station
+  - substation
+  - overload
+  - jalna
+  - jala
+  - blast
+POWER_CUT:
+  - bijli
+  - bijali
+  - electricity
+  - power
+  - light
+  - laight
+  - cut
+  - katoti
+  - outage
+  - trip
+  - voltage
+  - voltaj
+POTHOLE:
+  - gaddha
+  - gadha
+  - pothole
+  - sadak
+  - road
+  - tuti
+  - damage
+  - kichad
+RATION:
+  - rashan
+  - ration
+  - pds
+  - gehu
+  - chawal
+  - kotedar
+  - dealer
+  - card
+PENSION:
+  - pension
+  - penshan
+  - vridha
+  - vidhwa
+  - kist
+  - installment
+  - khata
+  - bank
+ELIGIBILITY:
+  - patrata
+  - patr
+  - apatr
+  - eligible
+  - ineligible
+  - yojana
+  - scheme
+  - form
+  - dastavez
+  - document
+  - reject
+  - niyam
+  - rule
+SEWAGE:
+  - naali
+  - sewer
+  - gutter
+  - gatar
+  - overflow
+  - ganda
+  - kachra
+  - garbage
+  - safai
+HEALTH:
+  - bimari
+  - dawai
+  - hospital
+  - clinic
+  - dengue
+  - malaria
+  - doctor
+  - swasthya

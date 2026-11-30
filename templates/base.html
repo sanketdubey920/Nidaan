@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ t.brand }} — {{ t.subtitle }}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">{{ t.skip_to_content }}</a>
+
+  <div class="demo-banner" role="status">{{ t.demo_badge }}</div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">{{ t.brand }}</div>
+        <div class="brand-sub">{{ t.subtitle }}</div>
+      </div>
+      <a class="lang-toggle" href="?lang={{ t.lang_switch_code }}">{{ t.lang_switch_label }}</a>
+    </div>
+  </header>
+
+  <nav class="main-nav" aria-label="Primary navigation">
+    <ul>
+      <li><a href="/?lang={{ lang }}" {% if active_nav == "dashboard" %}aria-current="page"{% endif %}>{{ t.nav_dashboard }}</a></li>
+      <li><a href="/integrity?lang={{ lang }}" {% if active_nav == "integrity" %}aria-current="page"{% endif %}>{{ t.nav_integrity }}</a></li>
+      <li><a href="/impact?lang={{ lang }}" {% if active_nav == "impact" %}aria-current="page"{% endif %}>{{ t.nav_impact }}</a></li>
+      <li><a href="/intake?lang={{ lang }}" {% if active_nav == "intake" %}aria-current="page"{% endif %}>{{ t.nav_intake }}</a></li>
+      <li><a href="/scorecard?lang={{ lang }}" {% if active_nav == "scorecard" %}aria-current="page"{% endif %}>{{ t.nav_scorecard }}</a></li>
+      <li><a href="/brief?lang={{ lang }}" {% if active_nav == "brief" %}aria-current="page"{% endif %}>{{ t.nav_brief }}</a></li>
+      <li><a href="/audit?lang={{ lang }}" {% if active_nav == "audit" %}aria-current="page"{% endif %}>{{ t.nav_audit }}</a></li>
+    </ul>
+  </nav>
+
+  <main id="main-content" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <p>{{ t.footer_note }}</p>
+  </footer>
+</body>
+</html>

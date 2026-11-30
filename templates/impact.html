@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ t.impact_h1 }}</h1>
+<p class="notice">{{ t.impact_warn }}</p>
+
+<section class="card" aria-labelledby="replay-h">
+  <h2 id="replay-h">Time-Travel Replay Simulator</h2>
+  <form method="get" action="/impact">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <div class="form-row">
+      <label for="week-slider">Replay up to Week: <span id="week-val">{{ week }}</span></label>
+      <input id="week-slider" name="week" type="range" min="1" max="26" value="{{ week }}" oninput="document.getElementById('week-val').textContent=this.value">
+    </div>
+    <button type="submit" class="btn btn-primary">Run Replay</button>
+  </form>
+  <p>
+    <strong>Complaints seen:</strong> {{ replay.complaints_seen }} |
+    <strong>Cases detected:</strong> {{ replay.cases_detected }} |
+    <strong>Alerts:</strong> {{ replay.alerts_detected }} |
+    <strong>Lead time vs manual baseline:</strong> {{ replay.lead_time_weeks }} weeks
+  </p>
+</section>
+
+<div class="table-wrap">
+  <table>
+    <caption>Logged Preventive Interventions &amp; Difference-in-Differences (DiD) Impact</caption>
+    <thead>
+      <tr>
+        <th scope="col">ID</th>
+        <th scope="col">Treated Ward</th>
+        <th scope="col">Control Ward</th>
+        <th scope="col">Service</th>
+        <th scope="col">Pre / Post (Treated)</th>
+        <th scope="col">Pre / Post (Control)</th>
+        <th scope="col">DiD Change</th>
+        <th scope="col">Caveat</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for im in impacts %}
+      <tr>
+        <td>{{ im.intervention_id }}</td>
+        <td>{{ im.ward }}</td>
+        <td>{{ im.control_ward }}</td>
+        <td>{{ im.service_category }}</td>
+        <td>{{ im.pre_treated }} &rarr; {{ im.post_treated }}</td>
+        <td>{{ im.pre_control }} &rarr; {{ im.post_control }}</td>
+        <td><strong>{{ im.did_change }}</strong></td>
+        <td>{{ im.label }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
