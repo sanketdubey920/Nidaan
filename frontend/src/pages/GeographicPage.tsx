@@ -121,6 +121,35 @@ export const GeographicPage: React.FC = () => {
         <>
           <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card title="Interactive District Map" className="lg:col-span-2">
+              <div
+                role="group"
+                aria-label={bi("Keyboard district selector", "कीबोर्ड जिला चयनकर्ता")}
+                className="mb-3 flex flex-wrap gap-1.5"
+              >
+                {districts.map((d) => {
+                  const isActive = selected?.district === d.district;
+                  return (
+                    <button
+                      key={d.district}
+                      type="button"
+                      aria-pressed={isActive}
+                      onClick={() => {
+                        setSelected(d);
+                        if (d.latitude !== null && d.longitude !== null) {
+                          leafletRef.current?.setView([d.latitude, d.longitude], 8);
+                        }
+                      }}
+                      className={`min-h-7 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                        isActive
+                          ? "border-emerald-700 bg-emerald-700 text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {d.district} ({d.complaint_count})
+                    </button>
+                  );
+                })}
+              </div>
               <div ref={mapRef} className="h-80 w-full rounded-lg border border-slate-200" aria-label="Madhya Pradesh synthetic district map" />
             </Card>
 

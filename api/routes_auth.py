@@ -242,17 +242,31 @@ def _verify_captcha(token: str, answer: str) -> bool:
 
 @router.get("/auth/captcha")
 def get_captcha(request: Request) -> dict[str, str]:
-    """Generate a single-use signed 5-character security CAPTCHA challenge."""
+    """Generate single-use signed visual SVG CAPTCHA + non-visual logic alternative."""
     _captcha_rate_limiter.check(request)
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     code = "".join(secrets.choice(alphabet) for _ in range(5))
+    num_a = secrets.randbelow(8) + 2
+    num_b = secrets.randbelow(8) + 2
+    alt_ans = str(num_a + num_b)
     now = datetime.now(UTC)
+    exp = now + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES)
     token = jwt.encode(
         {
             "ans": code,
             "typ": "captcha",
             "jti": secrets.token_hex(12),
-            "exp": now + timedelta(minutes=CAPTCHA_EXPIRE_MINUTES),
+            "exp": exp,
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    alt_token = jwt.encode(
+        {
+            "ans": alt_ans,
+            "typ": "captcha",
+            "jti": secrets.token_hex(12),
+            "exp": exp,
         },
         JWT_SECRET,
         algorithm=JWT_ALGORITHM,
@@ -260,6 +274,9 @@ def get_captcha(request: Request) -> dict[str, str]:
     return {
         "captcha_token": token,
         "image_data_uri": _render_captcha_svg(code),
+        "alt_token": alt_token,
+        "alt_question": f"Accessibility question: What is {num_a} + {num_b}?",
+        "alt_question_hi": f"सुलभता प्रश्न: {num_a} + {num_b} कितना होता है?",
     }
 
 

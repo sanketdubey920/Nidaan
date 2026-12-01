@@ -28,6 +28,10 @@ export const LoginPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaImg, setCaptchaImg] = useState("");
+  const [altToken, setAltToken] = useState("");
+  const [altQuestion, setAltQuestion] = useState("");
+  const [altQuestionHi, setAltQuestionHi] = useState("");
+  const [useAccessibleCaptcha, setUseAccessibleCaptcha] = useState(false);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
   const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
   const [showPass, setShowPass] = useState(false);
@@ -62,9 +66,18 @@ export const LoginPage: React.FC = () => {
 
   const loadCaptcha = async () => {
     try {
-      const res = await api.get<{ captcha_token: string; image_data_uri: string }>("/auth/captcha");
+      const res = await api.get<{
+        captcha_token: string;
+        image_data_uri: string;
+        alt_token?: string;
+        alt_question?: string;
+        alt_question_hi?: string;
+      }>("/auth/captcha");
       setCaptchaToken(res.data.captcha_token);
       setCaptchaImg(res.data.image_data_uri);
+      setAltToken(res.data.alt_token ?? "");
+      setAltQuestion(res.data.alt_question ?? "");
+      setAltQuestionHi(res.data.alt_question_hi ?? "");
       setCaptchaAnswer("");
     } catch {
       // ignore initial offline error
@@ -93,11 +106,13 @@ export const LoginPage: React.FC = () => {
     }
     setLoading(true);
     try {
+      const activeToken =
+        useAccessibleCaptcha && altToken ? altToken : captchaToken;
       const authedUser = await login(
         username.trim(),
         password,
         remember,
-        captchaToken,
+        activeToken,
         captchaAnswer.trim()
       );
       navigate(getPortalHome(authedUser.role), { replace: true });
@@ -166,7 +181,7 @@ export const LoginPage: React.FC = () => {
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             {bi("NIDAAN Access Management Gateway", "निदान अभिगम प्रबंधन प्रवेश द्वार")}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             {bi(
               "Authorised Sign-In for Administrators, Department Officials & Analysts (Synthetic Demo)",
               "प्रशासकों, विभागीय अधिकारियों और विश्लेषकों के लिए अधिकृत लॉग इन (कृत्रिम डेमो)"
@@ -181,7 +196,7 @@ export const LoginPage: React.FC = () => {
               <KeyRound className="h-3.5 w-3.5 text-[#0284C7]" aria-hidden="true" />
               {bi("Select Role Profile to Auto-Fill Credentials", "क्रेडेंशियल स्वतः भरने हेतु भूमिका चुनें")}
             </span>
-            <span className="text-[11px] text-slate-400">{bi("Click to Select", "चयन करें")}</span>
+            <span className="text-[11px] text-slate-600">{bi("Click to Select", "चयन करें")}</span>
           </div>
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -218,8 +233,9 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
             {error && (
               <div
+                id="login-error"
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
               >
                 {error}
               </div>
@@ -230,11 +246,13 @@ export const LoginPage: React.FC = () => {
                 {bi("Email or Username", "ईमेल या उपयोगकर्ता नाम")}
               </label>
               <div className="relative mt-1">
-                <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                 <input
                   id="login-username"
                   type="text"
                   required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "login-error" : undefined}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder={bi("Select a role above or enter official email", "ऊपर भूमिका चुनें या आधिकारिक ईमेल लिखें")}
@@ -248,11 +266,13 @@ export const LoginPage: React.FC = () => {
                 {bi("Gateway Password", "गेटवे पासवर्ड")}
               </label>
               <div className="relative mt-1">
-                <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                 <input
                   id="login-password"
                   type={showPass ? "text" : "password"}
                   required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "login-error" : undefined}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={bi("Enter gateway password", "गेटवे पासवर्ड दर्ज करें")}
@@ -261,48 +281,85 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
+                  className="absolute right-1.5 top-1.5 inline-flex min-h-7 min-w-7 items-center justify-center rounded text-slate-600 hover:text-slate-900"
                   aria-label={showPass ? "Hide password" : "Show password"}
                   aria-pressed={showPass}
                 >
-                  {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPass ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
 
             <div>
-              <label htmlFor="login-captcha" className="block text-xs font-semibold text-slate-700">
-                {bi("Security CAPTCHA", "सुरक्षा कैप्चा")}
-              </label>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                {captchaImg && (
-                  <img
-                    src={captchaImg}
-                    alt="Security CAPTCHA challenge"
-                    className="h-11 w-40 rounded-lg border border-slate-300 object-cover"
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="login-captcha" className="block text-xs font-semibold text-slate-700">
+                  {bi("Security Verification", "सुरक्षा सत्यापन")}
+                </label>
+                {altQuestion && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseAccessibleCaptcha((v) => !v);
+                      setCaptchaAnswer("");
+                    }}
+                    aria-pressed={useAccessibleCaptcha}
+                    className="min-h-6 rounded px-2 py-0.5 text-xs font-semibold text-[#0369A1] underline hover:bg-sky-50"
+                  >
+                    {useAccessibleCaptcha
+                      ? bi("Use visual CAPTCHA image", "चित्र कैप्चा का उपयोग करें")
+                      : bi("Use accessible text question", "सुलभ पाठ प्रश्न का उपयोग करें")}
+                  </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void loadCaptcha()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  aria-label="Refresh CAPTCHA"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> {bi("Refresh", "नया कोड")}
-                </button>
-                <div className="relative min-w-[140px] flex-1">
-                  <ShieldCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-                  <input
-                    id="login-captcha"
-                    type="text"
-                    required
-                    maxLength={10}
-                    value={captchaAnswer}
-                    onChange={(e) => setCaptchaAnswer(e.target.value)}
-                    placeholder={bi("Enter code", "कोड लिखें")}
-                    className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm uppercase text-slate-900 focus:border-[#0284C7] focus:outline-none"
-                  />
+              </div>
+              {useAccessibleCaptcha && altQuestion ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
+                  <p
+                    id="login-captcha-prompt"
+                    className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-slate-900"
+                  >
+                    {lang === "hi" && altQuestionHi ? altQuestionHi : altQuestion}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadCaptcha()}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    aria-label="Refresh security question"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {bi("Refresh", "नया प्रश्न")}
+                  </button>
                 </div>
+              ) : (
+                <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                  {captchaImg && (
+                    <img
+                      src={captchaImg}
+                      alt="Visual CAPTCHA security code challenge; switch to accessible text question if needed"
+                      className="h-11 w-40 rounded-lg border border-slate-300 object-cover"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void loadCaptcha()}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    aria-label="Refresh CAPTCHA"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> {bi("Refresh", "नया कोड")}
+                  </button>
+                </div>
+              )}
+              <div className="relative mt-2">
+                <ShieldCheck className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden="true" />
+                <input
+                  id="login-captcha"
+                  type="text"
+                  required
+                  maxLength={10}
+                  aria-describedby={useAccessibleCaptcha ? "login-captcha-prompt" : undefined}
+                  value={captchaAnswer}
+                  onChange={(e) => setCaptchaAnswer(e.target.value)}
+                  placeholder={useAccessibleCaptcha ? bi("Enter numeric answer", "उत्तर लिखें") : bi("Enter CAPTCHA code", "कोड लिखें")}
+                  className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm uppercase text-slate-900 focus:border-[#0284C7] focus:outline-none"
+                />
               </div>
             </div>
 
@@ -320,7 +377,7 @@ export const LoginPage: React.FC = () => {
                 type="button"
                 aria-expanded={forgotOpen}
                 onClick={() => setForgotOpen((f) => !f)}
-                className="font-medium text-[#0284C7] hover:underline"
+                className="font-medium text-[#0369A1] hover:underline"
               >
                 {bi("Forgot password?", "पासवर्ड भूल गए?")}
               </button>
@@ -338,7 +395,7 @@ export const LoginPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#0284C7] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#0369A1] disabled:opacity-60"
+              className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0369A1] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#075985] disabled:opacity-60"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               {loading
@@ -351,13 +408,13 @@ export const LoginPage: React.FC = () => {
             <p className="text-[11px] font-bold text-slate-700">
               {bi("Synthetic Demo Gateway · Server-Enforced JWT & RBAC", "कृत्रिम डेमो गेटवे · सर्वर-सत्यापित JWT एवं RBAC")}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="mt-0.5 text-[11px] text-slate-600">
               {bi(
-                "5 wrong password attempts lock the account for 3 hours.",
-                "5 गलत पासवर्ड प्रयासों पर खाता 3 घंटे के लिए लॉक हो जाएगा।"
+                "5 failed attempts trigger progressive rate backoff protection.",
+                "5 असफल प्रयासों के बाद क्रमिक दर सुरक्षा (बैकऑफ़) सक्रिय होती है।"
               )}
             </p>
-            <Link to="/" className="mt-2 inline-block text-xs font-semibold text-[#0284C7] hover:underline">
+            <Link to="/" className="mt-2 inline-block text-xs font-semibold text-[#0369A1] hover:underline">
               {bi("← Back to Home", "← मुख्य पृष्ठ पर वापस जाएं")}
             </Link>
           </div>

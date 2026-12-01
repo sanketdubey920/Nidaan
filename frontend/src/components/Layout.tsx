@@ -163,9 +163,9 @@ export const Layout: React.FC = () => {
                 end={Boolean(item.end)}
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  `flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-emerald-700 text-white"
                       : "text-slate-300 hover:bg-slate-800 hover:text-white"
                   }`
                 }

@@ -32,11 +32,18 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
     expect(screen.getByText(/skip to main content/i)).toHaveAttribute("href", "#main-content");
 
-    // Verify full bilingual switch to Hindi and persistence
+    // Verify full bilingual switch to Hindi, <html lang="hi">, and polite announcement
     fireEvent.click(screen.getByRole("button", { name: /हिन्दी \/ english/i }));
+    expect(document.documentElement.lang).toBe("hi");
+    expect(screen.getByText(/Language switched to Hindi/i)).toHaveAttribute("aria-live", "polite");
     expect(screen.getByText("हमारे बारे में — निदान मंच")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /प्रतिक्रिया भेजें/i })).toBeInTheDocument();
     expect(localStorage.getItem("nidaan_lang")).toBe("hi");
+
+    // Verify carousel pause toggle works
+    const pauseBtn = screen.getByRole("button", { name: /स्लाइड शो रोकें|pause carousel/i });
+    fireEvent.click(pauseBtn);
+    expect(pauseBtn).toHaveAttribute("aria-pressed", "true");
 
     // Verify light/dark mode toggle adds .dark to <html> and persists
     fireEvent.click(screen.getByRole("button", { name: /switch to dark mode/i }));
@@ -75,11 +82,14 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     });
   });
 
-  it("renders centered Access Management Gateway Login page, loads CAPTCHA, and validates empty submit", async () => {
+  it("renders centered Access Management Gateway Login page, loads CAPTCHA + accessible alt, and validates empty submit", async () => {
     vi.spyOn(api, "get").mockResolvedValue({
       data: {
         captcha_token: "tok-123",
-        svg: "<svg><text>12+3</text></svg>",
+        image_data_uri: "data:image/svg+xml;base64,PHN2Zz48dGV4dD5BQkNEPC90ZXh0Pjwvc3ZnPg==",
+        alt_token: "alt-tok-123",
+        alt_question: "Accessibility question: What is 4 + 5?",
+        alt_question_hi: "सुलभता प्रश्न: 4 + 5 कितना होता है?",
       },
     });
     window.history.pushState({}, "", "/login");
@@ -92,6 +102,10 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     await waitFor(() => {
       expect(api.get).toHaveBeenCalledWith("/auth/captcha");
     });
+
+    const toggleBtn = await screen.findByRole("button", { name: /use accessible text question/i });
+    fireEvent.click(toggleBtn);
+    expect(screen.getByText("Accessibility question: What is 4 + 5?")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /authenticate & access portal/i }));
     expect(screen.getByRole("alert")).toHaveTextContent(/valid username/i);

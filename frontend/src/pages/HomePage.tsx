@@ -12,6 +12,8 @@ import {
   LogIn,
   MapPin,
   Moon,
+  Pause,
+  Play,
   ShieldCheck,
   Sun,
 } from "lucide-react";
@@ -31,10 +33,17 @@ export const HomePage: React.FC = () => {
   const c = HOME_COPY[lang];
 
   const [slideIdx, setSlideIdx] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
   const [fbName, setFbName] = useState("");
   const [fbTopic, setFbTopic] = useState(c.fbTopics[0]);
   const [fbMessage, setFbMessage] = useState("");
   const [fbStatus, setFbStatus] = useState<string | null>(null);
+  const [fbIsError, setFbIsError] = useState(false);
   const [fbSubmitting, setFbSubmitting] = useState(false);
   const [kpis, setKpis] = useState<{
     total_complaints: number;
@@ -44,6 +53,14 @@ export const HomePage: React.FC = () => {
   useEffect(() => {
     setFbTopic(c.fbTopics[0]);
   }, [lang]);
+
+  useEffect(() => {
+    if (carouselPaused) return undefined;
+    const timer = window.setInterval(() => {
+      setSlideIdx((i) => (i + 1) % c.slides.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [carouselPaused, c.slides.length]);
 
   useEffect(() => {
     api
@@ -57,21 +74,25 @@ export const HomePage: React.FC = () => {
   const handleFeedbackSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (fbMessage.trim().length < 5) {
+      setFbIsError(true);
       setFbStatus(c.fbMinErr);
       return;
     }
     setFbSubmitting(true);
     setFbStatus(null);
+    setFbIsError(false);
     try {
       const res = await api.post<{ message: string }>("/public/feedback", {
         name: fbName.trim() || "Visitor",
         topic: fbTopic,
         message: fbMessage.trim(),
       });
+      setFbIsError(false);
       setFbStatus(res.data.message);
       setFbName("");
       setFbMessage("");
     } catch {
+      setFbIsError(true);
       setFbStatus(c.fbNetErr);
     } finally {
       setFbSubmitting(false);
@@ -89,7 +110,7 @@ export const HomePage: React.FC = () => {
       <div className="relative z-10">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[#0284C7] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[#0369A1] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         {c.skipToContent}
       </a>
@@ -138,7 +159,7 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center gap-4 text-left">
             <NidaanLogo size={72} dark={theme === "dark"} />
             <div>
-              <div className="text-lg font-bold text-[#0284C7] dark:text-sky-400 sm:text-xl">
+              <div className="text-lg font-bold text-[#0369A1] dark:text-sky-400 sm:text-xl">
                 {c.headerTitle}
               </div>
               <div className="text-sm font-medium text-slate-700">{c.headerSub}</div>
@@ -182,7 +203,7 @@ export const HomePage: React.FC = () => {
 
             <Link
               to={user ? getPortalHome(user.role) : "/login"}
-              className="absolute right-4 inline-flex items-center gap-1.5 rounded bg-[#0284C7] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0369A1] lg:right-6"
+              className="absolute right-4 inline-flex min-h-8 items-center gap-1.5 rounded bg-[#0369A1] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#075985] lg:right-6"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               {user ? c.navPortal : c.navLogin}
@@ -204,9 +225,9 @@ export const HomePage: React.FC = () => {
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 lg:px-6">
           <h1 className="text-left text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            <span className="text-[#0284C7]">{c.heroHighlight}</span> {c.heroRest}
+            <span className="text-[#0369A1]">{c.heroHighlight}</span> {c.heroRest}
           </h1>
-          <div className="mt-3 h-1 w-20 rounded bg-[#0284C7]" />
+          <div className="mt-3 h-1 w-20 rounded bg-[#0369A1]" />
 
           <div className="mt-8 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
             <div className="text-left lg:col-span-6">
@@ -215,7 +236,7 @@ export const HomePage: React.FC = () => {
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link
                   to={user ? getPortalHome(user.role) : "/login"}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0284C7] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#0369A1]"
+                  className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#0369A1] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#075985]"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
                   {user ? c.heroCtaPortal : c.heroCtaLogin}
@@ -245,7 +266,7 @@ export const HomePage: React.FC = () => {
 
                 <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded bg-[#0284C7] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-white">
+                    <span className="rounded bg-[#0369A1] px-2.5 py-0.5 text-[11px] font-bold tracking-wider text-white">
                       {currentSlide.tag}
                     </span>
                     {kpis && (
@@ -260,21 +281,44 @@ export const HomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setSlideIdx((i) => (i - 1 + c.slides.length) % c.slides.length)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-white hover:bg-slate-900"
+                  className="absolute left-3 top-1/2 inline-flex min-h-9 min-w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/80 p-2 text-white hover:bg-slate-900"
                   aria-label="Previous slide"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setSlideIdx((i) => (i + 1) % c.slides.length)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-slate-900/70 p-2 text-white hover:bg-slate-900"
+                  className="absolute right-3 top-1/2 inline-flex min-h-9 min-w-9 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/80 p-2 text-white hover:bg-slate-900"
                   aria-label="Next slide"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
 
-                <div className="absolute bottom-3 right-5 flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCarouselPaused((p) => !p)}
+                  aria-pressed={carouselPaused}
+                  aria-label={
+                    carouselPaused
+                      ? lang === "hi"
+                        ? "स्लाइड शो चलाएं"
+                        : "Play carousel slides"
+                      : lang === "hi"
+                      ? "स्लाइड शो रोकें"
+                      : "Pause carousel slides"
+                  }
+                  className="absolute left-3 top-3 inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-full bg-slate-900/80 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-900"
+                >
+                  {carouselPaused ? (
+                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{carouselPaused ? (lang === "hi" ? "चलाएं" : "Play") : lang === "hi" ? "रोकें" : "Pause"}</span>
+                </button>
+
+                <div className="absolute bottom-2 right-4 flex items-center gap-1">
                   {c.slides.map((_, idx) => (
                     <button
                       key={idx}
@@ -282,10 +326,15 @@ export const HomePage: React.FC = () => {
                       onClick={() => setSlideIdx(idx)}
                       aria-label={`Slide ${idx + 1}`}
                       aria-pressed={idx === slideIdx}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === slideIdx ? "w-5 bg-[#0284C7]" : "w-2 bg-white/60"
-                      }`}
-                    />
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-full p-1 hover:bg-white/15"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`block h-2 rounded-full transition-all ${
+                          idx === slideIdx ? "w-4 bg-sky-400" : "w-2 bg-white/75"
+                        }`}
+                      />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -301,7 +350,7 @@ export const HomePage: React.FC = () => {
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {c.guidelines.map((g) => (
             <div key={g.step} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="text-sm font-bold text-[#0284C7]">{g.step}</div>
+              <div className="text-sm font-bold text-[#0369A1]">{g.step}</div>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{g.desc}</p>
             </div>
           ))}
@@ -313,7 +362,7 @@ export const HomePage: React.FC = () => {
             const Icon = CAPABILITY_ICONS[idx % CAPABILITY_ICONS.length];
             return (
               <div key={cap.title} className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-50 text-[#0284C7]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-sky-50 text-[#0369A1]">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h3 className="mt-3.5 text-base font-bold text-slate-900">{cap.title}</h3>
@@ -331,7 +380,7 @@ export const HomePage: React.FC = () => {
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
             {c.aboutCards.map((ac) => (
               <div key={ac.title} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <h3 className="text-sm font-bold text-[#0284C7]">{ac.title}</h3>
+                <h3 className="text-sm font-bold text-[#0369A1]">{ac.title}</h3>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">{ac.desc}</p>
               </div>
             ))}
@@ -382,22 +431,28 @@ export const HomePage: React.FC = () => {
                 rows={3}
                 required
                 minLength={5}
+                aria-invalid={fbIsError}
+                aria-describedby={fbStatus ? "home-fb-status" : undefined}
                 value={fbMessage}
                 onChange={(e) => setFbMessage(e.target.value)}
                 placeholder={c.fbMsgPlaceholder}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0284C7] focus:outline-none"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#0369A1] focus:outline-none"
               />
             </div>
             <div className="flex items-center gap-4 sm:col-span-2">
               <button
                 type="submit"
                 disabled={fbSubmitting}
-                className="rounded-lg bg-[#0284C7] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0369A1] disabled:opacity-60"
+                className="min-h-10 rounded-lg bg-[#0369A1] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#075985] disabled:opacity-60"
               >
                 {fbSubmitting ? c.fbSubmitting : c.fbSubmit}
               </button>
               {fbStatus && (
-                <span role="status" className="text-sm font-medium text-emerald-700">
+                <span
+                  id="home-fb-status"
+                  role={fbIsError ? "alert" : "status"}
+                  className={`text-sm font-medium ${fbIsError ? "text-red-800" : "text-emerald-800"}`}
+                >
                   {fbStatus}
                 </span>
               )}
@@ -407,7 +462,7 @@ export const HomePage: React.FC = () => {
       </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-600">
         {c.footer}
       </footer>
       </div>

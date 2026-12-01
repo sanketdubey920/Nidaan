@@ -51,20 +51,37 @@ interface LangContextValue {
 const LangContext = createContext<LangContextValue | undefined>(undefined);
 
 export const LangProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [lang, setLang] = useState<LangCode>(() => {
+  const [lang, setLangState] = useState<LangCode>(() => {
     const saved = localStorage.getItem("nidaan_lang");
     return saved === "hi" ? "hi" : "en";
   });
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.setItem("nidaan_lang", lang);
   }, [lang]);
 
+  const setLang = (next: LangCode) => {
+    setLangState(next);
+    setAnnouncement(
+      next === "hi"
+        ? "भाषा हिन्दी में बदली गई — Language switched to Hindi"
+        : "Language switched to English — भाषा अंग्रेज़ी में बदली गई"
+    );
+  };
+
   const t = (key: string) => DICT[lang][key] ?? key;
   const bi = (en: string, hi: string) => (lang === "hi" ? hi : en);
 
-  return <LangContext.Provider value={{ lang, setLang, t, bi }}>{children}</LangContext.Provider>;
+  return (
+    <LangContext.Provider value={{ lang, setLang, t, bi }}>
+      {children}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+    </LangContext.Provider>
+  );
 };
 
 export function useLang(): LangContextValue {

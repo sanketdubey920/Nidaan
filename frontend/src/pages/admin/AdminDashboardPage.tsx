@@ -82,17 +82,43 @@ export const AdminDashboardPage: React.FC = () => {
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title={bi("Department Data Availability & Activity", "विभाग डेटा उपलब्धता एवं गतिविधि")}>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.department_overview}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="code" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="records" name={bi("Records", "रिकॉर्ड")} fill="#059669" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <figure aria-label={bi("Department records bar chart", "विभाग रिकॉर्ड बार चार्ट")}>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.department_overview}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="code" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="records" name={bi("Records", "रिकॉर्ड")} fill="#047857" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <figcaption className="sr-only">
+              Department records across {data.department_overview.length} departments.
+            </figcaption>
+          </figure>
+          <details className="mt-2 text-xs text-slate-700">
+            <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+              {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+            </summary>
+            <table className="mt-2 w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th scope="col" className="py-1 pr-3">{bi("Department", "विभाग")}</th>
+                  <th scope="col" className="py-1">{bi("Records", "रिकॉर्ड")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.department_overview.map((d) => (
+                  <tr key={d.id} className="border-b border-slate-100">
+                    <td className="py-1 pr-3">{d.name} ({d.code})</td>
+                    <td className="py-1">{d.records}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </Card>
 
         <Card title={bi("Platform Health & Data Processing", "प्लेटफॉर्म स्वास्थ्य एवं डेटा प्रोसेसिंग")}>

@@ -200,57 +200,137 @@ export const OverviewPage: React.FC = () => {
           {/* Charts */}
           <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card title="Complaint & Repeat Trends" subtitle="Weekly volume vs repeat filings">
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data.trends}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="week" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend />
-                    <Line type="monotone" dataKey="total" name="Total" stroke="#0f172a" strokeWidth={2} />
-                    <Line type="monotone" dataKey="repeats" name="Repeats" stroke="#059669" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <figure aria-label="Weekly complaint and repeat trend chart">
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={data.trends}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="week" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Line type="monotone" dataKey="total" name="Total" stroke="#0f172a" strokeWidth={2} />
+                      <Line type="monotone" dataKey="repeats" name="Repeats" stroke="#059669" strokeWidth={2} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+                <figcaption className="sr-only">
+                  Weekly complaint trend covering {data.trends.length} periods.
+                </figcaption>
+              </figure>
+              <details className="mt-2 text-xs text-slate-700">
+                <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+                  {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+                </summary>
+                <table className="mt-2 w-full text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200">
+                      <th scope="col" className="py-1 pr-3">Week</th>
+                      <th scope="col" className="py-1 pr-3">Total</th>
+                      <th scope="col" className="py-1">Repeats</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.trends.map((t) => (
+                      <tr key={t.week} className="border-b border-slate-100">
+                        <td className="py-1 pr-3">{t.week}</td>
+                        <td className="py-1 pr-3">{t.total}</td>
+                        <td className="py-1">{t.repeats}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
             </Card>
 
             <Card title="Root Cause Distribution" subtitle="Six-category taxonomy across Issue Cases">
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={data.root_cause_distribution}
-                      dataKey="count"
-                      nameKey="cause"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={80}
-                      label
-                    >
-                      {data.root_cause_distribution.map((_, idx) => (
-                        <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
+              <figure aria-label="Root cause distribution pie chart">
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={data.root_cause_distribution}
+                        dataKey="count"
+                        nameKey="cause"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={80}
+                        label
+                      >
+                        {data.root_cause_distribution.map((_, idx) => (
+                          <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <figcaption className="sr-only">
+                  Root cause distribution across {data.root_cause_distribution.length} taxonomy categories.
+                </figcaption>
+              </figure>
+              <details className="mt-2 text-xs text-slate-700">
+                <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+                  {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+                </summary>
+                <table className="mt-2 w-full text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200">
+                      <th scope="col" className="py-1 pr-3">Cause Category</th>
+                      <th scope="col" className="py-1">Cases</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.root_cause_distribution.map((r) => (
+                      <tr key={r.cause} className="border-b border-slate-100">
+                        <td className="py-1 pr-3">{r.cause}</td>
+                        <td className="py-1">{r.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
             </Card>
 
             <Card title="Department-wise Complaints" subtitle="Distribution across participating departments">
-              <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.department_complaints}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="department" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="count" name="Complaints" fill="#059669" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <figure aria-label="Department-wise complaints bar chart">
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={data.department_complaints}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="department" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Bar dataKey="count" name="Complaints" fill="#047857" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <figcaption className="sr-only">
+                  Department complaint distribution across {data.department_complaints.length} departments.
+                </figcaption>
+              </figure>
+              <details className="mt-2 text-xs text-slate-700">
+                <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+                  {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+                </summary>
+                <table className="mt-2 w-full text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200">
+                      <th scope="col" className="py-1 pr-3">Department</th>
+                      <th scope="col" className="py-1">Complaints</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.department_complaints.map((d) => (
+                      <tr key={d.department} className="border-b border-slate-100">
+                        <td className="py-1 pr-3">{d.department}</td>
+                        <td className="py-1">{d.count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
             </Card>
 
             <Card

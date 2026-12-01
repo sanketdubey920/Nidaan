@@ -63,7 +63,7 @@ export const AnalystDashboardPage: React.FC = () => {
         actions={
           <Link
             to="/analyst/upload"
-            className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex min-h-9 items-center rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
           >
             {bi("Upload Dataset", "डेटासेट अपलोड करें")}
           </Link>
@@ -91,32 +91,84 @@ export const AnalystDashboardPage: React.FC = () => {
           title={bi("Root Cause Prediction Distribution", "मूल कारण पूर्वानुमान वितरण")}
           subtitle={bi(`${data.unverified_predictions} pending official verification`, `${data.unverified_predictions} अधिकारी सत्यापन हेतु लंबित`)}
         >
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={data.root_cause_distribution} dataKey="count" nameKey="cause" cx="50%" cy="50%" outerRadius={75} label>
-                  {data.root_cause_distribution.map((_, idx) => (
-                    <Cell key={idx} fill={COLORS[idx % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <figure aria-label={bi("Root cause prediction pie chart", "मूल कारण पूर्वानुमान चार्ट")}>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={data.root_cause_distribution} dataKey="count" nameKey="cause" cx="50%" cy="50%" outerRadius={75} label>
+                    {data.root_cause_distribution.map((_, idx) => (
+                      <Cell key={idx} fill={COLORS[idx % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <figcaption className="sr-only">
+              Root cause distribution across {data.root_cause_distribution.length} predicted categories.
+            </figcaption>
+          </figure>
+          <details className="mt-2 text-xs text-slate-700">
+            <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+              {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+            </summary>
+            <table className="mt-2 w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th scope="col" className="py-1 pr-3">{bi("Cause", "कारण")}</th>
+                  <th scope="col" className="py-1">{bi("Count", "संख्या")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.root_cause_distribution.map((r) => (
+                  <tr key={r.cause} className="border-b border-slate-100">
+                    <td className="py-1 pr-3">{r.cause}</td>
+                    <td className="py-1">{r.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </Card>
 
         <Card title={bi("Service-wise Pattern Volume", "सेवा-वार पैटर्न संख्या")}>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.service_distribution}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="service" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="#059669" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          <figure aria-label={bi("Service-wise pattern bar chart", "सेवा-वार पैटर्न बार चार्ट")}>
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.service_distribution}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="service" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" fill="#047857" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <figcaption className="sr-only">
+              Pattern counts across {data.service_distribution.length} service categories.
+            </figcaption>
+          </figure>
+          <details className="mt-2 text-xs text-slate-700">
+            <summary className="cursor-pointer font-semibold text-emerald-800 hover:underline">
+              {bi("View chart data table", "चार्ट डेटा तालिका देखें")}
+            </summary>
+            <table className="mt-2 w-full text-left">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th scope="col" className="py-1 pr-3">{bi("Service", "सेवा")}</th>
+                  <th scope="col" className="py-1">{bi("Patterns", "पैटर्न")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.service_distribution.map((s) => (
+                  <tr key={s.service} className="border-b border-slate-100">
+                    <td className="py-1 pr-3">{s.service}</td>
+                    <td className="py-1">{s.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </Card>
       </div>
 
