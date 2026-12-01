@@ -251,6 +251,7 @@ def test_cross_department_idor_isolation_and_audit_privacy(
     )
 
     # Audit log masks actor identities when unauthenticated, reveals to Admin
+    client.cookies.clear()
     anon_logs = client.get("/api/audit-logs").json()
     assert anon_logs and all(
         row["actor"] == "Authorized Staff" for row in anon_logs[:5]
@@ -434,7 +435,6 @@ def test_admin_self_lockout_weak_password_and_session_revocation(
 def test_hsts_header_bounded_upload_and_sql_aggregations(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("app.security.ENV_NAME", "production")
     sec_resp = client.get("/api/health")
     assert sec_resp.status_code == 200
     assert (
@@ -590,3 +590,71 @@ def test_jwt_issuer_audience_and_extended_pii_redaction(client: TestClient) -> N
     assert "[REDACTED_TOKEN]" in res.redacted_text
     assert "ABCDE1234F" not in res.redacted_text
     assert "CMP-00001" in res.redacted_text
+
+
+def test_phase2_bcrypt_72byte_limit_mime_guard_csp_no_unsafe_inline_and_cookies(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Security headers: strict CSP without unsafe-inline, HSTS, no X-XSS-Protection
+    home = client.get("/")
+    csp = home.headers["Content-Security-Policy"]
+    assert "'unsafe-inline'" not in csp
+    assert "Strict-Transport-Security" in home.headers
+    assert "X-XSS-Protection" not in home.headers
+
+    # Production config guard rejects 'change-me' placeholder even if >= 32 chars
+    monkeypatch.setattr(config, "ENV_NAME", "production")
+    monkeypatch.setenv("NIDAAN_JWT_SECRET", "change-me-" + "a" * 32)
+    with pytest.raises(RuntimeError, match="NIDAAN_JWT_SECRET"):
+        config.validate_production_secrets()
+
+    # Over-72-byte password returns clean 422 instead of bcrypt 500
+    cap = client.get("/api/auth/captcha").json()
+    ans = jwt.decode(cap["captcha_token"], JWT_SECRET, algorithms=[JWT_ALGORITHM])[
+        "ans"
+    ]
+    too_long = client.post(
+        "/api/auth/login",
+        json={
+            "username": "analyst@nidaan.demo",
+            "password": "A" * 80,
+            "captcha_token": cap["captcha_token"],
+            "captcha_answer": ans,
+        },
+    )
+    assert too_long.status_code == 422
+
+    # Upload rejects disallowed HTML MIME disguised as .csv
+    analyst_h = _login(client, "analyst@nidaan.demo", "NidaanAnalyst!2026")
+    bad_mime = client.post(
+        "/api/complaints/upload",
+        files={
+            "file": (
+                "xss.csv",
+                io.BytesIO(b"complaint_id,text\nA,Valid\n"),
+                "text/html",
+            )
+        },
+        headers=analyst_h,
+    )
+    assert bad_mime.status_code == 400
+
+    # Cookie-based httpOnly session works on /api/auth/me and clears on /api/auth/logout
+    cap2 = client.get("/api/auth/captcha").json()
+    ans2 = jwt.decode(cap2["captcha_token"], JWT_SECRET, algorithms=[JWT_ALGORITHM])[
+        "ans"
+    ]
+    login_resp = client.post(
+        "/api/auth/login",
+        json={
+            "username": "analyst@nidaan.demo",
+            "password": "NidaanAnalyst!2026",
+            "captcha_token": cap2["captcha_token"],
+            "captcha_answer": ans2,
+        },
+    )
+    assert login_resp.status_code == 200
+    assert "nidaan_session" in login_resp.cookies
+    assert client.get("/api/auth/me").status_code == 200
+    client.post("/api/auth/logout")
+    assert client.get("/api/auth/me").status_code == 401

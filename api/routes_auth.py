@@ -9,23 +9,32 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.auth_utils import (
     create_access_token,
+    extract_request_token,
     get_current_user,
     get_permissions_for_role,
     hash_password,
     official_department,
     require_roles,
     revoke_access_token,
+    validate_password_max_bytes,
     validate_password_strength,
     verify_password,
 )
-from app.config import JWT_ALGORITHM, JWT_SECRET, RATE_LIMIT_PER_MIN
+from app.config import (
+    DEMO_MODE,
+    ENV_NAME,
+    JWT_ALGORITHM,
+    JWT_EXPIRE_MINUTES,
+    JWT_SECRET,
+    RATE_LIMIT_PER_MIN,
+)
 from app.security import PostRateLimiter
 from database.models import AuditLogModel, User
 from database.session import get_db
@@ -34,24 +43,112 @@ router = APIRouter(prefix="/api", tags=["auth"])
 _auth_bearer = HTTPBearer(auto_error=False)
 
 MAX_FAILED_ATTEMPTS = 5
-LOCKOUT_HOURS = 3
 CAPTCHA_EXPIRE_MINUTES = 5
 
 _login_rate_limiter = PostRateLimiter()
 _captcha_rate_limiter = PostRateLimiter(max_per_minute=max(RATE_LIMIT_PER_MIN * 2, 120))
 _captcha_lock = threading.Lock()
+_backoff_lock = threading.Lock()
 _CONSUMED_CAPTCHAS: dict[str, float] = {}
+# Exponential backoff keyed by (normalized_account, client_ip) -> (failures, retry_after_monotonic)
+_AUTH_BACKOFF: dict[tuple[str, str], tuple[int, float]] = {}
 # Constant-time dummy bcrypt check to avoid timing-based username enumeration.
 _DUMMY_BCRYPT_HASH = hash_password("NidaanTimingGuard!2026")
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    """Set httpOnly SameSite=Lax session cookie alongside API Bearer compatibility."""
+    response.set_cookie(
+        key="nidaan_session",
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=ENV_NAME.lower() == "production",
+        max_age=JWT_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+
+
+def _backoff_cap_seconds() -> int:
+    return 60 if DEMO_MODE else 300
+
+
+def _check_login_backoff(account_key: tuple[str, str]) -> None:
+    """Reject attempts currently inside an active exponential backoff window."""
+    now_mono = time.monotonic()
+    with _backoff_lock:
+        entry = _AUTH_BACKOFF.get(account_key)
+        if entry is None:
+            return
+        failures, retry_until = entry
+        if retry_until > now_mono:
+            wait_sec = max(1, int(retry_until - now_mono) + 1)
+            raise HTTPException(
+                status_code=status.HTTP_423_LOCKED,
+                detail=(
+                    f"Too many failed authentication attempts. "
+                    f"Retry after {wait_sec} second(s)."
+                ),
+                headers={"Retry-After": str(wait_sec)},
+            )
+
+
+def _record_login_failure(
+    account_key: tuple[str, str], db: Session, actor_hint: str
+) -> None:
+    """Record a failed attempt by (account, IP) with exponential backoff on >= 5 failures."""
+    now_mono = time.monotonic()
+    with _backoff_lock:
+        prev_failures, _ = _AUTH_BACKOFF.get(account_key, (0, 0.0))
+        failures = prev_failures + 1
+        if failures >= MAX_FAILED_ATTEMPTS:
+            delay = min(
+                _backoff_cap_seconds(), 4 * (2 ** (failures - MAX_FAILED_ATTEMPTS))
+            )
+            _AUTH_BACKOFF[account_key] = (failures, now_mono + delay)
+        else:
+            delay = 0
+            _AUTH_BACKOFF[account_key] = (failures, 0.0)
+
+    if delay > 0:
+        db.add(
+            AuditLogModel(
+                actor_username="auth-gateway",
+                action="AUTH_BACKOFF",
+                module="Security",
+                entity_id=actor_hint[:120],
+                changes_summary=f"Exponential auth backoff ({delay}s) after {failures} attempts.",
+            )
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail=(
+                f"Too many failed authentication attempts. "
+                f"Retry after {delay} second(s)."
+            ),
+            headers={"Retry-After": str(delay)},
+        )
+
+
+def _clear_login_backoff(account_key: tuple[str, str]) -> None:
+    """Clear tracked failures for `(account, client_ip)` after valid login."""
+    with _backoff_lock:
+        _AUTH_BACKOFF.pop(account_key, None)
 
 
 class LoginRequest(BaseModel):
     """Login credentials + security CAPTCHA payload."""
 
     username: str = Field(..., min_length=3, max_length=128)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=6, max_length=72)
     captcha_token: str = Field(..., min_length=10)
     captcha_answer: str = Field(..., min_length=1, max_length=16)
+
+    @field_validator("password")
+    @classmethod
+    def _check_login_password_bytes(cls, value: str) -> str:
+        return validate_password_max_bytes(value)
 
 
 class UserResponse(BaseModel):
@@ -76,8 +173,13 @@ class PreferencesRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     """Authenticated user password rotation payload."""
 
-    current_password: str = Field(..., min_length=6, max_length=128)
-    new_password: str = Field(..., min_length=8, max_length=128)
+    current_password: str = Field(..., min_length=6, max_length=72)
+    new_password: str = Field(..., min_length=8, max_length=72)
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def _check_password_bytes(cls, value: str) -> str:
+        return validate_password_max_bytes(value)
 
 
 def _to_user_resp(user: User) -> UserResponse:
@@ -165,15 +267,20 @@ def get_captcha(request: Request) -> dict[str, str]:
 def login(
     payload: LoginRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    """Authenticate user with single-use CAPTCHA and 5-attempt / 3-hour lockout."""
+    """Authenticate user with single-use CAPTCHA and exponential IP+account backoff."""
     _login_rate_limiter.check(request)
     if not _verify_captcha(payload.captcha_token, payload.captcha_answer):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired security CAPTCHA. Please try again.",
         )
+
+    client_ip = request.client.host if request.client else "unknown"
+    account_key = (payload.username.strip().lower(), client_ip)
+    _check_login_backoff(account_key)
 
     user = (
         db.query(User)
@@ -185,56 +292,25 @@ def login(
     )
     if user is None:
         verify_password(payload.password, _DUMMY_BCRYPT_HASH)
+        _record_login_failure(account_key, db, account_key[0])
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password.",
         )
 
-    now = datetime.now(UTC)
-    if user.locked_until is not None:
-        locked_until = (
-            user.locked_until.replace(tzinfo=UTC)
-            if user.locked_until.tzinfo is None
-            else user.locked_until
-        )
-        if locked_until > now:
-            mins_left = max(1, int((locked_until - now).total_seconds() // 60))
-            raise HTTPException(
-                status_code=status.HTTP_423_LOCKED,
-                detail=f"Account locked after {MAX_FAILED_ATTEMPTS} wrong attempts. Try again in {mins_left} minute(s) (3-hour lockout).",
-            )
-        user.failed_login_attempts = 0
-        user.locked_until = None
-
     if not verify_password(payload.password, user.password_hash):
-        user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
-        if user.failed_login_attempts >= MAX_FAILED_ATTEMPTS:
-            user.locked_until = now + timedelta(hours=LOCKOUT_HOURS)
-            db.add(
-                AuditLogModel(
-                    actor_username=user.username,
-                    action="ACCOUNT_LOCKED",
-                    module="Security",
-                    entity_id=user.username,
-                    changes_summary=f"Locked for {LOCKOUT_HOURS} hours after {MAX_FAILED_ATTEMPTS} failed login attempts.",
-                )
-            )
-            db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_423_LOCKED,
-                detail=f"Too many failed password attempts ({MAX_FAILED_ATTEMPTS}). Account locked for {LOCKOUT_HOURS} hours.",
-            )
-        remaining = MAX_FAILED_ATTEMPTS - user.failed_login_attempts
-        db.commit()
+        _record_login_failure(account_key, db, user.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid username or password. {remaining} attempt(s) remaining before 3-hour lockout.",
+            detail="Invalid username or password.",
         )
 
+    _clear_login_backoff(account_key)
     user.failed_login_attempts = 0
     user.locked_until = None
     role_name = user.role.name if user.role else "Analyst"
     token = create_access_token(user.username, role_name)
+    _set_session_cookie(response, token)
     db.add(
         AuditLogModel(
             actor_username=user.username,
@@ -254,13 +330,17 @@ def login(
 
 @router.post("/auth/logout")
 def logout(
+    request: Request,
+    response: Response,
     creds: HTTPAuthorizationCredentials | None = Depends(_auth_bearer),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    """Revoke active JWT and record user sign-out in audit log."""
-    if creds is not None:
-        revoke_access_token(creds.credentials)
+    """Revoke active JWT, clear session cookie, and record user sign-out."""
+    token = extract_request_token(request, creds)
+    if token:
+        revoke_access_token(token)
+    response.delete_cookie(key="nidaan_session", path="/")
     db.add(
         AuditLogModel(
             actor_username=user.username,
@@ -277,15 +357,18 @@ def logout(
 @router.post("/auth/refresh")
 def refresh_token(
     request: Request,
+    response: Response,
     creds: HTTPAuthorizationCredentials | None = Depends(_auth_bearer),
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
     """Rotate active session JWT by revoking the previous token and issuing a new one."""
     _login_rate_limiter.check(request)
-    if creds is not None:
-        revoke_access_token(creds.credentials)
+    old_token = extract_request_token(request, creds)
+    if old_token:
+        revoke_access_token(old_token)
     role_name = user.role.name if user.role else "Analyst"
     new_token = create_access_token(user.username, role_name)
+    _set_session_cookie(response, new_token)
     return {
         "access_token": new_token,
         "token_type": "bearer",
@@ -297,6 +380,7 @@ def refresh_token(
 def change_password(
     payload: ChangePasswordRequest,
     request: Request,
+    response: Response,
     creds: HTTPAuthorizationCredentials | None = Depends(_auth_bearer),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -310,15 +394,17 @@ def change_password(
         )
     if payload.current_password == payload.new_password:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="New password must differ from current password.",
         )
     validate_password_strength(payload.new_password)
     user.password_hash = hash_password(payload.new_password)
-    if creds is not None:
-        revoke_access_token(creds.credentials)
+    old_token = extract_request_token(request, creds)
+    if old_token:
+        revoke_access_token(old_token)
     role_name = user.role.name if user.role else "Analyst"
     new_token = create_access_token(user.username, role_name)
+    _set_session_cookie(response, new_token)
     db.add(
         AuditLogModel(
             actor_username=user.username,

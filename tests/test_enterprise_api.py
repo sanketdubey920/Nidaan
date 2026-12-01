@@ -72,6 +72,7 @@ def test_enterprise_endpoints_and_csv_upload(client: TestClient) -> None:
     official_tok = _login(client, "official@nidaan.demo", "NidaanOfficial!2026")
     headers = {"Authorization": f"Bearer {official_tok}"}
 
+    client.cookies.clear()
     ov = client.get("/api/dashboard/overview")
     assert ov.status_code == 200
     assert ov.json()["kpis"]["total_complaints"] >= 550

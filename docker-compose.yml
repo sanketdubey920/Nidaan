@@ -2,27 +2,36 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: nidaan
-      POSTGRES_PASSWORD: nidaan_dev_password
-      POSTGRES_DB: nidaan
+      POSTGRES_USER: ${POSTGRES_USER:-nidaan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nidaan_local_dev_pg_2026}
+      POSTGRES_DB: ${POSTGRES_DB:-nidaan}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nidaan} -d ${POSTGRES_DB:-nidaan}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   backend:
     build:
       context: .
       dockerfile: Dockerfile.backend
     environment:
-      DATABASE_URL: postgresql+psycopg2://nidaan:nidaan_dev_password@db:5432/nidaan
-      NIDAAN_JWT_SECRET: change-me-in-production
-      NIDAAN_HMAC_SECRET: change-me-in-production
-      NIDAAN_ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-nidaan}:${POSTGRES_PASSWORD:-nidaan_local_dev_pg_2026}@db:5432/${POSTGRES_DB:-nidaan}
+      NIDAAN_ENV: ${NIDAAN_ENV:-development}
+      NIDAAN_DEMO_MODE: ${NIDAAN_DEMO_MODE:-true}
+      NIDAAN_JWT_SECRET: ${NIDAAN_JWT_SECRET:-nidaan-compose-dev-jwt-key-override-in-prod-32c}
+      NIDAAN_HMAC_SECRET: ${NIDAAN_HMAC_SECRET:-nidaan-compose-dev-hmac-key-override-in-prod-32c}
+      NIDAAN_ALLOWED_ORIGINS: ${NIDAAN_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000,http://127.0.0.1:3000}
+      NIDAAN_ALLOWED_HOSTS: ${NIDAAN_ALLOWED_HOSTS:-127.0.0.1,localhost,backend}
     ports:
       - "8000:8000"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build:

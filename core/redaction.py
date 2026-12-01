@@ -15,6 +15,9 @@ from models.schemas import RedactionResult
 _JWT_TOKEN_RE = re.compile(
     r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"
 )
+_SECRET_KV_RE = re.compile(
+    r"(?i)\b(?:password|passwd|secret|access_token|authorization|bearer)\s*[:=]\s*[^\s,;\"']+"
+)
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 _AADHAAR_RE = re.compile(r"(?<!\d)(?:\d{4}[\s\-]?\d{4}[\s\-]?\d{4})(?!\d)")
 _PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
@@ -36,6 +39,7 @@ _HI_HONORIFIC_RE = re.compile(
 
 _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("jwt_token", _JWT_TOKEN_RE, "[REDACTED_TOKEN]"),
+    ("secret_kv", _SECRET_KV_RE, "[REDACTED_SECRET]"),
     ("email", _EMAIL_RE, "[REDACTED_EMAIL]"),
     ("aadhaar_12_digit", _AADHAAR_RE, "[REDACTED_ID]"),
     ("pan_id", _PAN_RE, "[REDACTED_ID]"),

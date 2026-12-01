@@ -103,7 +103,7 @@ def test_qa_five_wrong_passwords_locks_for_three_hours(client: TestClient) -> No
     )
     assert created.status_code == 200
 
-    for attempt in range(1, 5):
+    for _ in range(1, 5):
         tok, ans = _captcha(client)
         r = client.post(
             "/api/auth/login",
@@ -115,9 +115,9 @@ def test_qa_five_wrong_passwords_locks_for_three_hours(client: TestClient) -> No
             },
         )
         assert r.status_code == 401
-        assert f"{5 - attempt} attempt(s) remaining" in r.json()["detail"]
+        assert r.json()["detail"] == "Invalid username or password."
 
-    # 5th wrong attempt triggers 3-hour lockout (423 Locked)
+    # 5th wrong attempt triggers exponential IP+account backoff (423 Locked)
     tok5, ans5 = _captcha(client)
     locked = client.post(
         "/api/auth/login",
@@ -129,9 +129,10 @@ def test_qa_five_wrong_passwords_locks_for_three_hours(client: TestClient) -> No
         },
     )
     assert locked.status_code == 423
-    assert "3 hours" in locked.json()["detail"]
+    assert "Retry after" in locked.json()["detail"]
+    assert "Retry-After" in locked.headers
 
-    # Even correct password is blocked during 3-hour lockout
+    # Even correct password is blocked during active backoff window
     tok6, ans6 = _captcha(client)
     still_locked = client.post(
         "/api/auth/login",

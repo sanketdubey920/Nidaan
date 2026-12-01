@@ -1,16 +1,30 @@
-FROM python:3.13-slim
+FROM python:3.13-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-WORKDIR /app
+WORKDIR /build
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && addgroup --system nidaan \
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+WORKDIR /app
+COPY --from=builder /opt/venv /opt/venv
+RUN addgroup --system nidaan \
     && adduser --system --ingroup nidaan nidaan
 
 COPY . .
-RUN mkdir -p /app/data && chown -R nidaan:nidaan /app
+RUN mkdir -p /app/data \
+    && chmod +x /app/scripts/docker-entrypoint.sh \
+    && chown -R nidaan:nidaan /app
 
 USER nidaan
 EXPOSE 8000
@@ -18,4 +32,5 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
 
+ENTRYPOINT ["sh", "/app/scripts/docker-entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

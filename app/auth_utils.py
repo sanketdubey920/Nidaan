@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -128,8 +128,16 @@ def verify_password(password: str, password_hash: str) -> bool:
     return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
 
 
+def validate_password_max_bytes(password: str) -> str:
+    """Enforce bcrypt's 72-byte UTF-8 ceiling cleanly as a validation error."""
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("Password must not exceed 72 UTF-8 bytes.")
+    return password
+
+
 def validate_password_strength(password: str) -> None:
-    """Validate minimum password complexity for credential updates."""
+    """Validate minimum password complexity and byte ceiling for credential updates."""
+    validate_password_max_bytes(password)
     has_upper = any(ch.isupper() for ch in password)
     has_lower = any(ch.islower() for ch in password)
     has_digit = any(ch.isdigit() for ch in password)
@@ -174,13 +182,14 @@ def create_access_token(username: str, role: str) -> str:
 
 
 def _decode_access_username(token: str) -> str:
-    """Decode and validate an access JWT, verifying `iss`, `aud`, `jti`, and `sgen`."""
+    """Decode and validate an access JWT, verifying `exp`, `iat`, `iss`, `aud`, `jti`, and `sgen`."""
     payload = jwt.decode(
         token,
         JWT_SECRET,
         algorithms=[JWT_ALGORITHM],
         issuer=JWT_ISSUER,
         audience=JWT_AUDIENCE,
+        options={"require": ["exp", "iat", "iss", "aud"]},
     )
     if payload.get("typ", "access") != "access":
         raise jwt.InvalidTokenError("Invalid token type.")
@@ -196,18 +205,30 @@ def _decode_access_username(token: str) -> str:
     return username
 
 
+def extract_request_token(
+    request: Request,
+    creds: HTTPAuthorizationCredentials | None,
+) -> str | None:
+    """Read JWT from Authorization Bearer header or httpOnly session cookie."""
+    if creds is not None and creds.credentials:
+        return creds.credentials
+    return request.cookies.get("nidaan_session")
+
+
 def get_current_user(
+    request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    """Validate Bearer JWT and return active User."""
-    if creds is None:
+    """Validate Bearer/cookie JWT and return active User."""
+    token = extract_request_token(request, creds)
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required.",
         )
     try:
-        username = _decode_access_username(creds.credentials)
+        username = _decode_access_username(token)
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -228,14 +249,16 @@ def get_current_user(
 
 
 def get_optional_user(
+    request: Request,
     creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User | None:
-    """Return active User if a valid Bearer JWT is supplied, else None."""
-    if creds is None:
+    """Return active User if a valid Bearer/cookie JWT is supplied, else None."""
+    token = extract_request_token(request, creds)
+    if not token:
         return None
     try:
-        username = _decode_access_username(creds.credentials)
+        username = _decode_access_username(token)
     except jwt.PyJWTError:
         return None
     return (

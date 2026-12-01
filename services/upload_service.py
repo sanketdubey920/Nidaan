@@ -30,6 +30,31 @@ MAX_UPLOAD_COLUMNS = 50
 MAX_CELL_CHARS = 4000
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+_ALLOWED_CSV_MIMES = {
+    "text/csv",
+    "application/csv",
+    "text/plain",
+    "application/vnd.ms-excel",
+    "application/octet-stream",
+}
+_ALLOWED_XLSX_MIMES = {
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/octet-stream",
+    "application/zip",
+}
+
+
+def validate_upload_mime(filename: str, content_type: str | None) -> None:
+    """Enforce MIME allow-list matching the validated upload extension."""
+    if not content_type:
+        return
+    mime = content_type.split(";")[0].strip().lower()
+    allowed = _ALLOWED_CSV_MIMES if filename.endswith(".csv") else _ALLOWED_XLSX_MIMES
+    if mime not in allowed:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported upload MIME type '{mime}' for {filename}.",
+        )
 
 
 @dataclass(frozen=True)

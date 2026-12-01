@@ -34,8 +34,11 @@ JWT_SECRET: str = os.getenv("NIDAAN_JWT_SECRET", _EPHEMERAL_JWT_SECRET)
 JWT_ALGORITHM: str = "HS256"
 JWT_ISSUER: str = "nidaan-api"
 JWT_AUDIENCE: str = "nidaan-portal"
-JWT_EXPIRE_MINUTES: int = int(os.getenv("NIDAAN_JWT_EXPIRE_MINUTES", "480"))
+JWT_EXPIRE_MINUTES: int = int(os.getenv("NIDAAN_JWT_EXPIRE_MINUTES", "60"))
 ENV_NAME: str = os.getenv("NIDAAN_ENV", "development")
+DEMO_MODE: bool = os.getenv(
+    "NIDAAN_DEMO_MODE", "false" if ENV_NAME.lower() == "production" else "true"
+).lower() in ("1", "true", "yes")
 ALLOWED_HOSTS: list[str] = [
     host.strip()
     for host in os.getenv(
@@ -59,18 +62,29 @@ MAX_UPLOAD_ZIP_MEMBERS: int = 256
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 
 
+def _is_weak_secret(raw_env: str, resolved: str, ephemeral: str) -> bool:
+    """Return True if secret is unset, ephemeral, placeholder, or < 32 chars."""
+    return (
+        not raw_env
+        or resolved == ephemeral
+        or "change-me" in raw_env.lower()
+        or "change-me" in resolved.lower()
+        or len(resolved) < 32
+    )
+
+
 def validate_production_secrets() -> None:
     """Fail fast in production if explicit strong environment secrets are missing."""
     if ENV_NAME.lower() == "production":
         env_jwt = os.getenv("NIDAAN_JWT_SECRET", "")
-        if not env_jwt or env_jwt == _EPHEMERAL_JWT_SECRET or len(JWT_SECRET) < 32:
+        if _is_weak_secret(env_jwt, JWT_SECRET, _EPHEMERAL_JWT_SECRET):
             raise RuntimeError(
-                "NIDAAN_JWT_SECRET must be set to a strong 32+ char secret in production."
+                "NIDAAN_JWT_SECRET must be set to a strong 32+ char non-placeholder secret in production."
             )
         env_hmac = os.getenv("NIDAAN_HMAC_SECRET", "")
-        if not env_hmac or env_hmac == _EPHEMERAL_HMAC_SECRET or len(HMAC_SECRET) < 32:
+        if _is_weak_secret(env_hmac, HMAC_SECRET, _EPHEMERAL_HMAC_SECRET):
             raise RuntimeError(
-                "NIDAAN_HMAC_SECRET must be set to a strong 32+ char secret in production."
+                "NIDAAN_HMAC_SECRET must be set to a strong 32+ char non-placeholder secret in production."
             )
 
 

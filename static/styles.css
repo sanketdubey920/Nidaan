@@ -34,6 +34,7 @@ body {
   z-index: 1000;
 }
 .skip-link:focus { left: 0.5rem; top: 0.5rem; }
+.mt-1 { margin-top: 1rem; }
 
 :focus-visible {
   outline: 3px solid #1d4ed8;

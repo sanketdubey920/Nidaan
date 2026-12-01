@@ -328,4 +328,5 @@ def test_preclosure_boomerang_risk_guard_and_scoping(client: TestClient) -> None
     assert adm_resp.json()["total_active_assessed"] >= off_data["total_active_assessed"]
 
     # Unauthenticated access is blocked
+    client.cookies.clear()
     assert client.get("/api/official/boomerang-risk").status_code == 401

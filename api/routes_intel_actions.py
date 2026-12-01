@@ -26,6 +26,7 @@ from database.models import (
     User,
 )
 from database.session import get_db
+from services.upload_service import sanitize_csv_cell
 
 router = APIRouter(tags=["intelligence-actions"])
 _actions_rate_limiter = PostRateLimiter()
@@ -377,13 +378,13 @@ def generate_report(
         "row_count": len(rows),
         "rows": [
             {
-                "complaint_id": r.complaint_id,
-                "department": r.department,
-                "district": r.district,
-                "ward": r.ward,
-                "service_category": r.service_category,
-                "status": r.status,
-                "closure_type": r.closure_type,
+                "complaint_id": sanitize_csv_cell(r.complaint_id),
+                "department": sanitize_csv_cell(r.department),
+                "district": sanitize_csv_cell(r.district),
+                "ward": sanitize_csv_cell(r.ward),
+                "service_category": sanitize_csv_cell(r.service_category),
+                "status": sanitize_csv_cell(r.status),
+                "closure_type": sanitize_csv_cell(r.closure_type),
                 "created_at": r.created_at.date().isoformat(),
             }
             for r in rows

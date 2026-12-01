@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.auth_utils import (
     hash_password,
     require_roles,
     revoke_user_tokens,
+    validate_password_max_bytes,
     validate_password_strength,
 )
 from app.security import PostRateLimiter
@@ -36,9 +37,14 @@ class AdminUserCreate(BaseModel):
     username: str = Field(..., min_length=3, max_length=128)
     email: str = Field(..., min_length=5, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=128)
-    password: str = Field(..., min_length=6, max_length=128)
+    password: str = Field(..., min_length=8, max_length=72)
     role_name: str = Field(..., pattern="^(Administrator|Department Official|Analyst)$")
     department: str | None = None
+
+    @field_validator("password")
+    @classmethod
+    def _check_password_bytes(cls, value: str) -> str:
+        return validate_password_max_bytes(value)
 
 
 class AdminUserPatch(BaseModel):
@@ -50,7 +56,12 @@ class AdminUserPatch(BaseModel):
     )
     department: str | None = None
     is_active: bool | None = None
-    new_password: str | None = Field(default=None, min_length=6, max_length=128)
+    new_password: str | None = Field(default=None, min_length=8, max_length=72)
+
+    @field_validator("new_password")
+    @classmethod
+    def _check_new_password_bytes(cls, value: str | None) -> str | None:
+        return validate_password_max_bytes(value) if value is not None else None
 
 
 class DepartmentPayload(BaseModel):

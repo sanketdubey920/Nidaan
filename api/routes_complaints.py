@@ -34,6 +34,7 @@ from services.upload_service import (
     parse_uploaded_complaints,
     read_bounded_upload,
     sanitize_upload_filename,
+    validate_upload_mime,
 )
 
 router = APIRouter(prefix="/api", tags=["complaints"])
@@ -376,6 +377,7 @@ async def upload_complaints(
     """Upload CSV or Excel (.xlsx) complaints with PII redaction and validation."""
     _upload_rate_limiter.check(request)
     filename = sanitize_upload_filename(file.filename)
+    validate_upload_mime(filename, file.content_type)
     raw = await read_bounded_upload(file, MAX_UPLOAD_BYTES)
 
     parsed_rows = parse_uploaded_complaints(

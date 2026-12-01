@@ -13,7 +13,7 @@ from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 
-from app.config import ENV_NAME, MAX_JSON_BODY_BYTES, RATE_LIMIT_PER_MIN
+from app.config import MAX_JSON_BODY_BYTES, RATE_LIMIT_PER_MIN
 from core.redaction import PIIRedactingFilter
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{4,64}$")
@@ -69,7 +69,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            "style-src 'self' 'unsafe-inline'; "
+            "style-src 'self'; "
             "script-src 'self'; "
             "img-src 'self' data: https://*.tile.openstreetmap.org; "
             "font-src 'self' data:; "
@@ -79,6 +79,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "form-action 'self'; "
             "frame-ancestors 'none';"
         )
+        response.headers["Strict-Transport-Security"] = (
+            "max-age=31536000; includeSubDomains"
+        )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -87,10 +90,6 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         )
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
-        if ENV_NAME.lower() == "production" or request.url.scheme == "https":
-            response.headers["Strict-Transport-Security"] = (
-                "max-age=31536000; includeSubDomains"
-            )
         if request.url.path.startswith("/api/auth"):
             response.headers["Cache-Control"] = "no-store"
         return response
