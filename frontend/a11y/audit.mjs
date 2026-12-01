@@ -11,6 +11,7 @@ async function loginAs(page, roleKey) {
   await page.goto(`${BASE_URL}/login`, { waitUntil: "networkidle" });
   await capPromise;
   const roleBtn = page.getByRole("button", { name: new RegExp(roleKey, "i") }).first();
+  await roleBtn.waitFor({ state: "visible", timeout: 15000 });
   await roleBtn.click();
   const toggleBtn = page.getByRole("button", {
     name: /use accessible text question|सुलभ पाठ प्रश्न/i,

@@ -7,6 +7,7 @@ from typing import cast
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.config import is_demo_mode
 from app.engine import EngineState
 from app.security import PostRateLimiter
 from models.schemas import FeedbackEntry, FeedbackRequest, IssueCase
@@ -27,7 +28,7 @@ def health(request: Request) -> dict[str, object]:
         "status": "ok",
         "complaints_loaded": len(state.complaints),
         "cases_detected": len(state.cases),
-        "demo_data": True,
+        "demo_data": is_demo_mode(),
     }
 
 

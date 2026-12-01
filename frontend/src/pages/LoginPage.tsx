@@ -19,6 +19,16 @@ import { useLang } from "../context/LangContext";
 import { useTheme } from "../context/ThemeContext";
 import { NidaanLogo } from "../components/NidaanLogo";
 
+interface DemoProfile {
+  num: string;
+  title_en: string;
+  title_hi: string;
+  subtitle_en: string;
+  subtitle_hi: string;
+  username: string;
+  pass: string;
+}
+
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { lang, setLang, bi } = useLang();
@@ -33,36 +43,14 @@ export const LoginPage: React.FC = () => {
   const [altQuestionHi, setAltQuestionHi] = useState("");
   const [useAccessibleCaptcha, setUseAccessibleCaptcha] = useState(false);
   const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [demoMode, setDemoMode] = useState(false);
+  const [demoProfiles, setDemoProfiles] = useState<DemoProfile[]>([]);
   const [selectedProfile, setSelectedProfile] = useState<string | null>(null);
   const [showPass, setShowPass] = useState(false);
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
-
-  const demoProfiles = [
-    {
-      num: "1",
-      title: bi("Administrator", "प्रशासक"),
-      subtitle: bi("Platform Governance & RBAC", "मंच शासन एवं अधिकार"),
-      username: "admin@nidaan.demo",
-      pass: "NidaanAdmin!2026",
-    },
-    {
-      num: "2",
-      title: bi("Department Official", "विभागीय अधिकारी"),
-      subtitle: bi("Dept Investigation & Actions", "विभागीय जांच एवं कार्रवाई"),
-      username: "official@nidaan.demo",
-      pass: "NidaanOfficial!2026",
-    },
-    {
-      num: "3",
-      title: bi("Analyst", "विश्लेषक"),
-      subtitle: bi("Data Upload & Pattern Analytics", "डेटा अपलोड एवं पैटर्न विश्लेषण"),
-      username: "analyst@nidaan.demo",
-      pass: "NidaanAnalyst!2026",
-    },
-  ];
 
   const loadCaptcha = async () => {
     try {
@@ -86,6 +74,21 @@ export const LoginPage: React.FC = () => {
 
   useEffect(() => {
     void loadCaptcha();
+    api
+      .get<{ demo_mode?: boolean; profiles?: DemoProfile[] }>("/auth/demo-config")
+      .then((res) => {
+        if (res.data?.demo_mode) {
+          setDemoMode(true);
+          setDemoProfiles(Array.isArray(res.data.profiles) ? res.data.profiles : []);
+        } else {
+          setDemoMode(false);
+          setDemoProfiles([]);
+        }
+      })
+      .catch(() => {
+        setDemoMode(false);
+        setDemoProfiles([]);
+      });
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -182,14 +185,20 @@ export const LoginPage: React.FC = () => {
             {bi("NIDAAN Access Management Gateway", "निदान अभिगम प्रबंधन प्रवेश द्वार")}
           </h1>
           <p className="mt-1 text-xs text-slate-600">
-            {bi(
-              "Authorised Sign-In for Administrators, Department Officials & Analysts (Synthetic Demo)",
-              "प्रशासकों, विभागीय अधिकारियों और विश्लेषकों के लिए अधिकृत लॉग इन (कृत्रिम डेमो)"
-            )}
+            {demoMode
+              ? bi(
+                  "Authorised Sign-In for Administrators, Department Officials & Analysts (Synthetic Demo)",
+                  "प्रशासकों, विभागीय अधिकारियों और विश्लेषकों के लिए अधिकृत लॉग इन (कृत्रिम डेमो)"
+                )
+              : bi(
+                  "Authorised Sign-In for Administrators, Department Officials & Analysts",
+                  "प्रशासकों, विभागीय अधिकारियों और विश्लेषकों के लिए अधिकृत लॉग इन"
+                )}
           </p>
           </div>
         </div>
 
+        {demoMode && demoProfiles.length > 0 && (
         <div className="mb-4 w-full rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="mb-3 flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -220,14 +229,15 @@ export const LoginPage: React.FC = () => {
                   }`}
                 >
                   <div className="text-xs font-bold text-slate-900">
-                    {p.num}. {p.title}
+                    {p.num}. {bi(p.title_en, p.title_hi)}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">{p.subtitle}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-600">{bi(p.subtitle_en, p.subtitle_hi)}</div>
                 </button>
               );
             })}
           </div>
         </div>
+        )}
 
         <div className="w-full rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>

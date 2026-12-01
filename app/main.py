@@ -25,6 +25,7 @@ from app.config import (
     ALLOWED_ORIGINS,
     ENV_NAME,
     STATIC_DIR,
+    is_demo_mode,
     validate_production_secrets,
 )
 from app.engine import build_engine_state
@@ -34,7 +35,7 @@ from app.security import (
     SecurityHeadersMiddleware,
     configure_pii_safe_logging,
 )
-from database.seed import seed_database
+from database.seed import seed_database, seed_roles_only
 from database.session import SessionLocal
 
 _err_logger = logging.getLogger("nidaan.errors")
@@ -48,7 +49,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     state = build_engine_state()
     app.state.engine = state
     with SessionLocal() as db:
-        seed_database(db, state)
+        if is_demo_mode():
+            seed_database(db, state)
+        else:
+            seed_roles_only(db)
     yield
 
 

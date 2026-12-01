@@ -259,17 +259,19 @@ npm run dev
 
 Frontend Dev Server: **http://localhost:5173**
 
-### 3. Docker Stack
+### 3. Docker Stack & Production Deployment
 
 ```bash
 docker compose up --build
 ```
 
+For production environments (Render, Google Cloud Run, or self-hosted Docker + Postgres), see [docs/DEPLOY.md](docs/DEPLOY.md) for required environment secrets (`NIDAAN_ENV=production`, `NIDAAN_DEMO_MODE=false`) and migration steps (`alembic upgrade head`).
+
 ---
 
 ## 🔑 Demo Credentials
 
-> **Note:** All records in this repository are synthetic demonstration data.
+> **Note:** All records in this repository are synthetic demonstration data. Demo accounts and auto-fill login cards are only enabled when `NIDAAN_DEMO_MODE=true` (disabled automatically when `NIDAAN_ENV=production`).
 
 | Role | Username | Password | Access Scope |
 |:-----|:---------|:---------|:-------------|
@@ -284,13 +286,14 @@ docker compose up --build
 ### Authentication & Sessions
 | Method | Endpoint | Description |
 |:-------|:---------|:------------|
-| `GET` | `/api/auth/captcha` | Generate signed single-use SVG CAPTCHA challenge |
-| `POST` | `/api/auth/login` | Authenticate with CAPTCHA + 5-attempt lockout |
+| `GET` | `/api/auth/demo-config` | Report `demo_mode` status and optional demo profiles when enabled |
+| `GET` | `/api/auth/captcha` | Generate signed single-use SVG CAPTCHA + accessible non-visual math question |
+| `POST` | `/api/auth/login` | Authenticate with CAPTCHA, `(account, ip)` exponential backoff (`423`), and `httpOnly` cookie |
 | `POST` | `/api/auth/refresh` | Rotate session JWT and revoke superseded token |
 | `POST` | `/api/auth/change-password` | Validate password strength, update bcrypt hash, rotate token |
 | `GET` | `/api/auth/me` | Return authenticated user profile and permissions |
 | `GET` | `/api/auth/permissions` | Return active role permission list and department scope |
-| `POST` | `/api/auth/logout` | Revoke active Bearer JWT (`jti`) and log audit event |
+| `POST` | `/api/auth/logout` | Revoke active Bearer JWT (`jti`), clear session cookie, and log audit event |
 
 ### Intelligence, Portals & Operations
 | Method | Endpoint | Description |
@@ -324,7 +327,7 @@ docker compose up --build
 |:-----------------|:--------------------------|
 | **Password Security** | bcrypt salted hashes + shared password strength validator ([app/auth_utils.py](app/auth_utils.py)) |
 | **JWT & Session Revocation** | `HS256` with `iss`, `aud`, `jti`, and per-user `sgen` invalidation on logout, refresh, password rotation, and admin changes ([app/auth_utils.py](app/auth_utils.py), [api/routes_auth.py](api/routes_auth.py)) |
-| **CAPTCHA & Lockout** | Single-use JWT CAPTCHA (`jti` replay protection) + 5-attempt / 3-hour lockout + thread-safe rate limiter ([api/routes_auth.py](api/routes_auth.py), [app/security.py](app/security.py)) |
+| **CAPTCHA & Backoff** | Single-use JWT CAPTCHA (`jti` replay protection + non-visual math alt) + `(account, ip)` exponential backoff (`423 Locked` + `Retry-After`) + thread-safe rate limiter ([api/routes_auth.py](api/routes_auth.py), [app/security.py](app/security.py)) |
 | **RBAC & IDOR Prevention** | 3-role enforcement + `enforce_department_scope()` / `official_department()` across portals, complaints, statistics, alerts, geographic queries, and reports ([app/auth_utils.py](app/auth_utils.py)) |
 | **Transport & Request Bounds** | `TrustedHostMiddleware`, `RequestBodyLimitMiddleware` (`1 MB` JSON limit), `SecurityHeadersMiddleware` (CSP, `X-Frame-Options: DENY`, `nosniff`, COOP, CORP, production HSTS, production `/docs` disabled) ([app/main.py](app/main.py), [app/security.py](app/security.py)) |
 | **Upload & Export Defense** | Chunked `5 MB` cap, filename path-traversal stripping, NUL screening, OOXML magic-byte & Zip-Slip validation, SQL `LIKE` escaping, and CSV formula prefix neutralization ([services/upload_service.py](services/upload_service.py), [frontend/src/utils/csv.ts](frontend/src/utils/csv.ts)) |
@@ -335,23 +338,26 @@ docker compose up --build
 ## 🧪 Testing
 
 ```bash
-# Backend formatting, lint, and full pytest suite with coverage
+# Backend formatting, lint, type-check, dead-code, and branch coverage gate (>= 95%)
 ruff check .
 black --check .
-pytest --cov=app --cov=api --cov=core --cov=models --cov=database --cov=services --cov-fail-under=85
+mypy .
+vulture app api core database models services scripts --min-confidence 80
+pytest --cov --cov-branch
 
-# Frontend tests and production build
-cd frontend && npx vitest run && npm run build
+# Frontend type-check, dead-code, unit tests, production build, and live Playwright axe-core audit
+cd frontend && npx tsc --noEmit && npx knip && npx vitest run --coverage && npm run build
 
-# ML evaluation gate
+# ML evaluation gate (in-sample + 5-fold stratified cross-validation)
 python -m scripts.evaluate
 ```
 
 Observed results on branch `hardening`:
-- **Pytest**: `104 passed`, total coverage **93.75%** (`2767` statements)
-- **Vitest**: `8 passed` (`frontend/src/test/App.test.tsx`)
-- **Ruff & Black**: `All checks passed!`, `56 files would be left unchanged`
-- **Classifier Gate**: `Macro-F1 on labeled_120.csv: 0.893 (gate >= 0.70)`
+- **Pytest**: `118 passed`, branch coverage **95.60%** (`fail_under = 95` passed; Hypothesis property tests + Phase 4–6 verification included)
+- **Vitest**: `11 passed` (`frontend/src/test/App.test.tsx`; V8 coverage: `39.42%` statements / `39.03%` branches)
+- **Playwright + axe-core (`wcag2a`, `wcag2aa`, `wcag22aa`)**: `0` violations across tested public & portal routes in English/Hindi and light/dark modes (`frontend/a11y/audit.mjs`)
+- **Ruff, Black, Mypy, Vulture**: zero errors
+- **Classifier Gate**: in-sample Macro-F1 `0.893` (gate `>= 0.70`), 5-fold stratified CV Macro-F1 `0.740 +/- 0.127` (`tests/fixtures/labeled_120.csv`)
 
 ---
 
@@ -359,11 +365,11 @@ Observed results on branch `hardening`:
 
 | Evaluation Criterion | Implemented Capabilities & Codebase Evidence |
 |:---------------------|:---------------------------------------------|
-| **Code Quality** | Layered separation (`api/` routers, `services/upload_service.py`, pure `core/` modules, `database/` ORM, `frontend/src/{types,utils,components}`); Ruff (`E,F,I,W,B,UP,C901,SIM,PERF,BLE,S,RUF`, `max-complexity = 10`), Black (`line-length = 88`), and `tsc` (`noUnusedLocals`, `noUnusedParameters`) in [pyproject.toml](pyproject.toml) and [frontend/tsconfig.json](frontend/tsconfig.json) |
-| **Security** | JWT `jti` + `sgen` revocation ([app/auth_utils.py](app/auth_utils.py)), ephemeral dev secrets + production secret fail-fast guard ([app/config.py](app/config.py)), `TrustedHostMiddleware` & hidden production docs ([app/main.py](app/main.py)), `RequestBodyLimitMiddleware` & CSP/HSTS ([app/security.py](app/security.py)), upload magic-byte/Zip-Slip/formula guards ([services/upload_service.py](services/upload_service.py)), PII/token log filter ([core/redaction.py](core/redaction.py)) |
+| **Code Quality** | Layered separation (`api/` routers, `services/upload_service.py`, pure `core/` modules, `database/` ORM, `frontend/src/{types,utils,components}`); Ruff (`E,F,I,W,B,UP,C901,SIM,PERF,BLE,S,RUF`, `max-complexity = 10`), Black (`line-length = 88`), `mypy` (`strict = true` on `core.*`/`services.*`), `vulture`, `tsc`, and `knip` |
+| **Security** | JWT `jti` + `sgen` revocation ([app/auth_utils.py](app/auth_utils.py)), `httpOnly` cookie + Bearer auth ([api/routes_auth.py](api/routes_auth.py)), ephemeral dev secrets + production fail-fast guard + `NIDAAN_DEMO_MODE` gating ([app/config.py](app/config.py)), `TrustedHostMiddleware` & hidden production docs ([app/main.py](app/main.py)), `RequestBodyLimitMiddleware` & strict `style-src 'self'` CSP/HSTS ([app/security.py](app/security.py)), upload magic-byte/Zip-Slip/formula guards ([services/upload_service.py](services/upload_service.py)), PII/token log filter ([core/redaction.py](core/redaction.py)) |
 | **Efficiency** | SQL `GROUP BY` & `func.count` aggregations in `complaint_statistics` ([api/routes_complaints.py](api/routes_complaints.py)) and `get_geographic_districts` ([api/routes_intel_analytics.py](api/routes_intel_analytics.py)), composite SQL indexes ([database/models.py](database/models.py)), chunked bounded upload streaming ([services/upload_service.py](services/upload_service.py)), Vite vendor chunking ([frontend/vite.config.ts](frontend/vite.config.ts)) |
-| **Testing** | 104 pytest integration/unit/RBAC/security/A11Y tests (`tests/`), 8 Vitest UI/utility tests ([frontend/src/test/App.test.tsx](frontend/src/test/App.test.tsx)), golden pattern recall suite ([tests/test_golden_patterns.py](tests/test_golden_patterns.py)), and CI gates ([.github/workflows/ci.yml](.github/workflows/ci.yml)) |
-| **Accessibility** | Skip links, semantic landmarks, `:focus-visible` outlines, reduced-motion CSS ([frontend/src/index.css](frontend/src/index.css)), responsive table wrappers, `Escape`-dismissible accessible modal ([frontend/src/components/ComplaintDetailModal.tsx](frontend/src/components/ComplaintDetailModal.tsx)), accessible map alternative tables ([frontend/src/pages/GeographicPage.tsx](frontend/src/pages/GeographicPage.tsx)), EN/HI switcher, and BeautifulSoup WCAG SSR checks ([tests/test_api_and_a11y.py](tests/test_api_and_a11y.py)) |
+| **Testing** | 118 pytest tests (`95.60%` branch coverage, Hypothesis property tests, security, RBAC, golden pattern recall), 11 Vitest UI/utility tests (`frontend/src/test/App.test.tsx`), `scripts/smoke.py` live check, and CI gates ([.github/workflows/ci.yml](.github/workflows/ci.yml)) |
+| **Accessibility** | Accessible non-visual math CAPTCHA alternative ([api/routes_auth.py](api/routes_auth.py), [frontend/src/pages/LoginPage.tsx](frontend/src/pages/LoginPage.tsx)), skip links, semantic landmarks, `:focus-visible` outlines, Devanagari fallback & `aria-live` language announcements ([frontend/src/context/LangContext.tsx](frontend/src/context/LangContext.tsx)), chart `<figure>` & collapsible data tables, keyboard district map controls ([frontend/src/pages/GeographicPage.tsx](frontend/src/pages/GeographicPage.tsx)), pauseable hero carousel + `prefers-reduced-motion`, 24px+ touch targets, and automated Playwright `@axe-core/playwright` (`frontend/a11y/audit.mjs`) |
 | **Problem Statement Alignment** | Full **Detect → Diagnose → Prioritise → Act → Verify** prevention pipeline: cross-script normalization ([core/normalize.py](core/normalize.py)), repeat-filer dedup ([core/dedup.py](core/dedup.py)), Issue Case clustering ([core/cases.py](core/cases.py)), root-cause ML ([core/causes.py](core/causes.py)), pre-closure boomerang guard ([core/boomerang.py](core/boomerang.py)), CIS (`k`-anonymity) ([core/integrity.py](core/integrity.py)), DiD impact ([core/impact.py](core/impact.py)) |
 
 ---

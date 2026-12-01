@@ -36,9 +36,16 @@ JWT_ISSUER: str = "nidaan-api"
 JWT_AUDIENCE: str = "nidaan-portal"
 JWT_EXPIRE_MINUTES: int = int(os.getenv("NIDAAN_JWT_EXPIRE_MINUTES", "60"))
 ENV_NAME: str = os.getenv("NIDAAN_ENV", "development")
-DEMO_MODE: bool = os.getenv(
-    "NIDAAN_DEMO_MODE", "false" if ENV_NAME.lower() == "production" else "true"
-).lower() in ("1", "true", "yes")
+
+
+def is_demo_mode() -> bool:
+    """Return True when demo seed data and demo login profiles are enabled."""
+    cur_env = os.getenv("NIDAAN_ENV", ENV_NAME)
+    default_flag = "false" if cur_env.lower() == "production" else "true"
+    return os.getenv("NIDAAN_DEMO_MODE", default_flag).lower() in ("1", "true", "yes")
+
+
+DEMO_MODE: bool = is_demo_mode()
 ALLOWED_HOSTS: list[str] = [
     host.strip()
     for host in os.getenv(

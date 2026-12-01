@@ -386,6 +386,29 @@ def _seed_interventions_and_meta(db: Session, state: EngineState) -> None:
         )
 
 
+def seed_roles_only(db: Session) -> None:
+    """Ensure schema and base RBAC roles exist without seeding demo accounts or data."""
+    Base.metadata.create_all(bind=engine)
+    if db.query(Role).count() == 0:
+        db.add_all(
+            [
+                Role(
+                    name="Administrator",
+                    description="Full platform & user governance access",
+                ),
+                Role(
+                    name="Department Official",
+                    description="Review Issue Cases, verify root causes, manage interventions",
+                ),
+                Role(
+                    name="Analyst",
+                    description="Read-only analytics, reports, and impact review",
+                ),
+            ]
+        )
+    db.commit()
+
+
 def seed_database(db: Session, state: EngineState) -> None:
     """Create tables and seed initial synthetic & RBAC data if empty."""
     Base.metadata.create_all(bind=engine)

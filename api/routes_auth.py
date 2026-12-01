@@ -28,12 +28,12 @@ from app.auth_utils import (
     verify_password,
 )
 from app.config import (
-    DEMO_MODE,
     ENV_NAME,
     JWT_ALGORITHM,
     JWT_EXPIRE_MINUTES,
     JWT_SECRET,
     RATE_LIMIT_PER_MIN,
+    is_demo_mode,
 )
 from app.security import PostRateLimiter
 from database.models import AuditLogModel, User
@@ -70,7 +70,46 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 def _backoff_cap_seconds() -> int:
-    return 60 if DEMO_MODE else 300
+    return 60 if is_demo_mode() else 300
+
+
+@router.get("/auth/demo-config")
+def get_demo_config() -> dict[str, object]:
+    """Return whether demo mode is enabled; only expose demo cards when enabled."""
+    if not is_demo_mode():
+        return {"demo_mode": False, "profiles": []}
+    return {
+        "demo_mode": True,
+        "profiles": [
+            {
+                "num": "1",
+                "title_en": "Administrator",
+                "title_hi": "प्रशासक",
+                "subtitle_en": "Platform Governance & RBAC",
+                "subtitle_hi": "मंच शासन एवं अधिकार",
+                "username": "admin@nidaan.demo",
+                "pass": "NidaanAdmin!2026",
+            },
+            {
+                "num": "2",
+                "title_en": "Department Official",
+                "title_hi": "विभागीय अधिकारी",
+                "subtitle_en": "Dept Investigation & Actions",
+                "subtitle_hi": "विभागीय जांच एवं कार्रवाई",
+                "username": "official@nidaan.demo",
+                "pass": "NidaanOfficial!2026",
+            },
+            {
+                "num": "3",
+                "title_en": "Analyst",
+                "title_hi": "विश्लेषक",
+                "subtitle_en": "Data Upload & Pattern Analytics",
+                "subtitle_hi": "डेटा अपलोड एवं पैटर्न विश्लेषण",
+                "username": "analyst@nidaan.demo",
+                "pass": "NidaanAnalyst!2026",
+            },
+        ],
+    }
 
 
 def _check_login_backoff(account_key: tuple[str, str]) -> None:

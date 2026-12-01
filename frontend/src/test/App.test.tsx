@@ -252,6 +252,24 @@ describe("NIDAAN Multi-Portal Frontend", () => {
       permissions: ["users:manage"],
     };
     vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/auth/demo-config") {
+        return {
+          data: {
+            demo_mode: true,
+            profiles: [
+              {
+                num: "1",
+                title_en: "Administrator",
+                title_hi: "प्रशासक",
+                subtitle_en: "Platform Governance & RBAC",
+                subtitle_hi: "मंच शासन एवं अधिकार",
+                username: "admin@nidaan.demo",
+                pass: "NidaanAdmin!2026",
+              },
+            ],
+          },
+        };
+      }
       if (url === "/auth/captcha") {
         return { data: { captcha_token: "cap-tok", image_data_uri: "data:image/svg+xml;base64,PHN2Zz48dGV4dD5BQkNEPC90ZXh0Pjwvc3ZnPg==" } };
       }
@@ -335,8 +353,8 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     window.history.pushState({}, "", "/login");
     const { container } = render(<App />);
 
-    // Auto-fill Administrator demo profile
-    fireEvent.click(screen.getByRole("button", { name: /administrator/i }));
+    // Auto-fill Administrator demo profile once demo-config resolves
+    fireEvent.click(await screen.findByRole("button", { name: /administrator/i }));
     const capInput = container.querySelector("#login-captcha") as HTMLInputElement;
     fireEvent.change(capInput, { target: { value: "ABCD" } });
     fireEvent.click(screen.getByRole("button", { name: /authenticate & access portal/i }));
@@ -410,5 +428,25 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     window.history.pushState({}, "", "/analyst");
     render(<App />);
     expect(await screen.findByText(/98\.5/)).toBeInTheDocument();
+  });
+
+  it("hides demo profiles and demo credentials on LoginPage when demo_mode is false", async () => {
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/auth/demo-config") {
+        return { data: { demo_mode: false, profiles: [] } };
+      }
+      return { data: { captcha_token: "tok", image_data_uri: "" } };
+    });
+    window.history.pushState({}, "", "/login");
+    render(<App />);
+
+    expect(await screen.findByText("NIDAAN Access Management Gateway")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(api.get).toHaveBeenCalledWith("/auth/demo-config");
+    });
+    expect(
+      screen.queryByText(/Select Role Profile to Auto-Fill Credentials/i)
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/admin@nidaan\.demo/i)).not.toBeInTheDocument();
   });
 });
