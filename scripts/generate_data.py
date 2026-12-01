@@ -603,5 +603,8 @@ def generate_all(output_dir: Path = DATA_DIR) -> tuple[Path, Path, Path]:
 
 
 if __name__ == "__main__":
+    import logging
+
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
     w_p, c_p, i_p = generate_all()
-    print(f"Generated {w_p}, {c_p}, {i_p}")
+    logging.getLogger("nidaan.generate").info("Generated %s, %s, %s", w_p, c_p, i_p)

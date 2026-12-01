@@ -4,6 +4,11 @@ import App from "../App";
 import { api } from "../lib/api";
 import { buildCsvContent, sanitizeCsvCell } from "../utils/csv";
 import { extractApiError } from "../utils/errors";
+import {
+  closureBadgeVariant,
+  priorityBadgeVariant,
+  severityBadgeVariant,
+} from "../utils/badges";
 
 describe("NIDAAN Multi-Portal Frontend", () => {
   beforeEach(() => {
@@ -211,5 +216,185 @@ describe("NIDAAN Multi-Portal Frontend", () => {
       "Forbidden scope"
     );
     expect(extractApiError(new Error("boom"), "Fallback")).toBe("Fallback");
+
+    expect(closureBadgeVariant("FORCE_CLOSED", "OPEN")).toBe("red");
+    expect(closureBadgeVariant("STANDARD", "OPEN")).toBe("amber");
+    expect(closureBadgeVariant("STANDARD", "RESOLVED")).toBe("emerald");
+    expect(priorityBadgeVariant("Critical")).toBe("red");
+    expect(priorityBadgeVariant("High")).toBe("amber");
+    expect(priorityBadgeVariant("Medium")).toBe("emerald");
+    expect(severityBadgeVariant("Critical")).toBe("red");
+    expect(severityBadgeVariant("High")).toBe("amber");
+    expect(severityBadgeVariant("Low")).toBe("blue");
+  });
+
+  it("authenticates on LoginPage, renders AdminDashboardPage and OverviewPage, and signs out cleanly", async () => {
+    const adminUser = {
+      id: 1,
+      username: "admin@nidaan.demo",
+      email: "admin@nidaan.demo",
+      full_name: "A. Singh",
+      role: "Administrator",
+      permissions: ["users:manage"],
+    };
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/auth/captcha") {
+        return { data: { captcha_token: "cap-tok", image_data_uri: "data:image/svg+xml;base64,PHN2Zz48dGV4dD5BQkNEPC90ZXh0Pjwvc3ZnPg==" } };
+      }
+      if (url === "/auth/me") {
+        return { data: adminUser };
+      }
+      if (url === "/admin/overview") {
+        return {
+          data: {
+            kpis: {
+              total_users: 4,
+              active_users: 4,
+              registered_departments: 4,
+              total_complaints: 500,
+              active_issue_cases: 8,
+              system_status: "Healthy",
+            },
+            department_overview: [
+              { id: 1, name: "Water Supply", code: "WS", records: 120, data_available: true },
+            ],
+            data_processing: { uploaded_datasets: 2, processed_records: 500, failed_records: 0, queue_size: 0 },
+            recent_activity: [
+              { id: 1, actor: "admin", action: "SEED", module: "system", summary: "Initialized", created_at: "2026-01-01" },
+            ],
+            security_events_count: 1,
+            platform_health: {
+              backend_status: "OK",
+              database_connectivity: "Connected",
+              api_health: "OK",
+              background_processing: "Idle",
+            },
+          },
+        };
+      }
+      if (url.startsWith("/dashboard/overview")) {
+        return {
+          data: {
+            kpis: {
+              total_complaints: 500,
+              repeat_complaints: 48,
+              active_issue_cases: 8,
+              high_priority_issues: 3,
+              closure_integrity_score: 76.4,
+            },
+            trends: [{ week: "2026-W01", total: 50, repeats: 8 }],
+            root_cause_distribution: [{ cause: "ASSET_FAILURE", count: 14 }],
+            department_complaints: [{ department: "Water Supply", count: 120 }],
+            recent_issue_cases: [
+              {
+                issue_id: "CASE-0001",
+                title: "Main feeder pipe failure",
+                district: "Bhopal",
+                department: "Water Supply",
+                priority_score: 88.2,
+                status: "Under Investigation",
+              },
+            ],
+            critical_alerts: [],
+            pending_interventions: [],
+            latest_activities: [],
+            district_summary: [{ district: "Bhopal", complaints: 120, repeat_rate: 12 }],
+            filter_options: { departments: ["Water Supply"], districts: ["Bhopal"], categories: ["Water"] },
+          },
+        };
+      }
+      return { data: {} };
+    });
+
+    const postSpy = vi.spyOn(api, "post").mockImplementation(async (url: string) => {
+      if (url === "/auth/login") {
+        return {
+          data: {
+            access_token: "jwt-admin",
+            user: adminUser,
+          },
+        };
+      }
+      return { data: { status: "ok" } };
+    });
+
+    window.history.pushState({}, "", "/login");
+    const { container } = render(<App />);
+
+    // Auto-fill Administrator demo profile
+    fireEvent.click(screen.getByRole("button", { name: /administrator/i }));
+    const capInput = container.querySelector("#login-captcha") as HTMLInputElement;
+    fireEvent.change(capInput, { target: { value: "ABCD" } });
+    fireEvent.click(screen.getByRole("button", { name: /authenticate & access portal/i }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith(
+        "/auth/login",
+        expect.objectContaining({
+          username: "admin@nidaan.demo",
+          captcha_answer: "ABCD",
+        })
+      );
+      expect(window.location.pathname).toBe("/admin");
+    });
+
+    expect(await screen.findByText(/Platform Governance Overview/i)).toBeInTheDocument();
+
+    // Navigate to Overview analytics via sidebar link
+    fireEvent.click(screen.getByRole("link", { name: /platform analytics/i }));
+    expect(await screen.findByText(/CASE-0001/)).toBeInTheDocument();
+
+    // Sign out clears session and returns to /login
+    fireEvent.click(screen.getByRole("button", { name: /sign out|logout/i }));
+    await waitFor(() => {
+      expect(window.location.pathname).toBe("/login");
+    });
+    expect(localStorage.getItem("nidaan_token")).toBeNull();
+  });
+
+  it("renders AnalystDashboardPage and handles invalid login credentials error alert", async () => {
+    const analystUser = {
+      id: 3,
+      username: "analyst@nidaan.demo",
+      email: "analyst@nidaan.demo",
+      full_name: "K. Sharma",
+      role: "Analyst",
+      permissions: ["analytics:read"],
+    };
+    sessionStorage.setItem("nidaan_token", "jwt-analyst");
+    sessionStorage.setItem("nidaan_user", JSON.stringify(analystUser));
+
+    vi.spyOn(api, "get").mockImplementation(async (url: string) => {
+      if (url === "/auth/me") return { data: analystUser };
+      if (url === "/analyst/overview") {
+        return {
+          data: {
+            kpis: {
+              total_records_analysed: 520,
+              detected_patterns: 8,
+              generated_issue_cases: 10,
+              repeat_complaint_rate: 14.2,
+              root_cause_predictions: 10,
+              active_anomalies: 2,
+            },
+            data_quality: {
+              records_processed: 520,
+              completeness_pct: 98.5,
+              missing_remarks: 3,
+              invalid_records: 0,
+            },
+            root_cause_distribution: [{ cause: "STAFF_SHORTAGE", count: 4 }],
+            unverified_predictions: 2,
+            service_distribution: [{ service: "Sanitation", count: 90 }],
+            recent_uploads: [],
+          },
+        };
+      }
+      return { data: { captcha_token: "t2", image_data_uri: "" } };
+    });
+
+    window.history.pushState({}, "", "/analyst");
+    render(<App />);
+    expect(await screen.findByText(/98\.5/)).toBeInTheDocument();
   });
 });

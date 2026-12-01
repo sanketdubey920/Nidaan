@@ -29,11 +29,12 @@ testpaths = ["tests"]
 addopts = "-v --tb=short"
 
 [tool.coverage.run]
-source = ["app", "api", "core", "models", "services"]
-omit = ["tests/*", ".venv/*"]
+branch = true
+source = ["app", "api", "core", "models", "services", "database", "scripts"]
+omit = ["tests/*", ".venv/*", "alembic/*"]
 
 [tool.coverage.report]
-fail_under = 85
+fail_under = 95
 show_missing = true
 
 [tool.mypy]

@@ -109,7 +109,7 @@ export const OverviewPage: React.FC = () => {
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
             >
               <option value="">All Departments</option>
-              {data?.filter_options.departments.map((d) => (
+              {data?.filter_options?.departments.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -127,7 +127,7 @@ export const OverviewPage: React.FC = () => {
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
             >
               <option value="">All Districts</option>
-              {data?.filter_options.districts.map((d) => (
+              {data?.filter_options?.districts.map((d) => (
                 <option key={d} value={d}>
                   {d}
                 </option>
@@ -145,7 +145,7 @@ export const OverviewPage: React.FC = () => {
               className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
             >
               <option value="">All Categories</option>
-              {data?.filter_options.categories.map((c) => (
+              {data?.filter_options?.categories.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
