@@ -131,6 +131,56 @@ def detect_escalations(complaints: list[ComplaintRecord]) -> list[EscalationCand
     return candidates
 
 
+def _best_lagged_correlation(
+    x_full: np.ndarray, y_full: np.ndarray, num_days: int
+) -> tuple[float, int]:
+    """Compute highest lagged Pearson correlation across allowed lag days."""
+    best_r, best_lag = 0.0, 0
+    for lag in range(0, CROSS_DEPT_MAX_LAG_DAYS + 1):
+        x_slice = x_full[: num_days - lag] if lag > 0 else x_full
+        y_slice = y_full[lag:] if lag > 0 else y_full
+        if len(x_slice) < CROSS_DEPT_MIN_DAYS:
+            continue
+        if np.std(x_slice) == 0 or np.std(y_slice) == 0:
+            continue
+        r_val = float(np.corrcoef(x_slice, y_slice)[0, 1])
+        if r_val > best_r:
+            best_r, best_lag = r_val, lag
+    return best_r, best_lag
+
+
+def _ward_cross_dept_hints(
+    ward: str, dept_map: dict[str, np.ndarray], num_days: int
+) -> list[CrossDeptHint]:
+    """Compute lagged correlation hints between departments in a single ward."""
+    hints: list[CrossDeptHint] = []
+    depts = sorted(dept_map.keys())
+    for src in depts:
+        for tgt in depts:
+            if src == tgt:
+                continue
+            x_full, y_full = dept_map[src], dept_map[tgt]
+            if int(np.sum(x_full > 0)) < 5 or int(np.sum(y_full > 0)) < 5:
+                continue
+            best_r, best_lag = _best_lagged_correlation(x_full, y_full, num_days)
+            if best_r >= CROSS_DEPT_MIN_CORR:
+                hints.append(
+                    CrossDeptHint(
+                        ward=ward,
+                        source_department=src,
+                        target_department=tgt,
+                        lag_days=best_lag,
+                        correlation=round(best_r, 3),
+                        days_observed=num_days,
+                        explanation=(
+                            f"Hypothesis: {src} spikes in {ward} correlate with "
+                            f"{tgt} spikes {best_lag} day(s) later (r={best_r:.2f})."
+                        ),
+                    )
+                )
+    return hints
+
+
 def detect_cross_dept_hints(complaints: list[ComplaintRecord]) -> list[CrossDeptHint]:
     """Find lagged Pearson correlations (0-3 days) between departments per ward."""
     if not complaints:
@@ -149,41 +199,7 @@ def detect_cross_dept_hints(complaints: list[ComplaintRecord]) -> list[CrossDept
 
     hints: list[CrossDeptHint] = []
     for ward, dept_map in sorted(ward_dept.items()):
-        depts = sorted(dept_map.keys())
-        for i in range(len(depts)):
-            for j in range(len(depts)):
-                if i == j:
-                    continue
-                src, tgt = depts[i], depts[j]
-                x_full, y_full = dept_map[src], dept_map[tgt]
-                if int(np.sum(x_full > 0)) < 5 or int(np.sum(y_full > 0)) < 5:
-                    continue
-                best_r, best_lag = 0.0, 0
-                for lag in range(0, CROSS_DEPT_MAX_LAG_DAYS + 1):
-                    x_slice = x_full[: num_days - lag] if lag > 0 else x_full
-                    y_slice = y_full[lag:] if lag > 0 else y_full
-                    if len(x_slice) < CROSS_DEPT_MIN_DAYS:
-                        continue
-                    if np.std(x_slice) == 0 or np.std(y_slice) == 0:
-                        continue
-                    r_val = float(np.corrcoef(x_slice, y_slice)[0, 1])
-                    if r_val > best_r:
-                        best_r, best_lag = r_val, lag
-                if best_r >= CROSS_DEPT_MIN_CORR:
-                    hints.append(
-                        CrossDeptHint(
-                            ward=ward,
-                            source_department=src,
-                            target_department=tgt,
-                            lag_days=best_lag,
-                            correlation=round(best_r, 3),
-                            days_observed=num_days,
-                            explanation=(
-                                f"Hypothesis: {src} spikes in {ward} correlate with "
-                                f"{tgt} spikes {best_lag} day(s) later (r={best_r:.2f})."
-                            ),
-                        )
-                    )
+        hints.extend(_ward_cross_dept_hints(ward, dept_map, num_days))
     hints.sort(key=lambda h: h.correlation, reverse=True)
     return hints
 

@@ -34,6 +34,58 @@ def load_playbook(path: Path = PLAYBOOK_PATH) -> dict[str, dict[str, object]]:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
+_TEXT_RULE_TABLE: list[tuple[CauseType, tuple[str, ...], float, str]] = [
+    (
+        CauseType.INFORMATION_GAP,
+        ("dastavez", "document", "checklist", "patrata"),
+        0.76,
+        "Eligibility/document gap keywords.",
+    ),
+    (
+        CauseType.CAPACITY_GAP,
+        (
+            "overload",
+            "capacity",
+            "kshamta",
+            "kva",
+            "abandi",
+            "abadi",
+            "undersized",
+            "peak",
+        ),
+        0.75,
+        "Capacity or overload keywords.",
+    ),
+    (
+        CauseType.STAFF_RESOURCE,
+        (
+            "staff",
+            "karamchari",
+            "lineman",
+            "doctor",
+            "vacant",
+            "kami",
+            "absent",
+            "crew",
+        ),
+        0.75,
+        "Staffing or crew-shortage keywords.",
+    ),
+    (
+        CauseType.PROCESS_GAP,
+        ("force", "bina", "template", "copy paste", "without visiting"),
+        0.74,
+        "Closure-process shortcut keywords.",
+    ),
+    (
+        CauseType.ASSET_FAILURE,
+        ("broken", "burst", "phati", "tuti", "leak", "cracked", "burnt", "jal"),
+        0.74,
+        "Physical asset damage/failure tags.",
+    ),
+]
+
+
 class CauseClassifier:
     """Hybrid rule + logistic-regression root-cause classifier."""
 
@@ -124,72 +176,17 @@ class CauseClassifier:
                 )
 
         if not scores:
-            if "ELIGIBILITY" in tags or any(
-                k in norm for k in ("dastavez", "document", "checklist", "patrata")
-            ):
-                scores[CauseType.INFORMATION_GAP] = (
-                    0.76,
-                    "Eligibility/document gap keywords.",
-                )
-            elif any(
-                k in norm
-                for k in (
-                    "overload",
-                    "capacity",
-                    "kshamta",
-                    "kva",
-                    "abandi",
-                    "abadi",
-                    "undersized",
-                    "peak",
-                )
-            ):
-                scores[CauseType.CAPACITY_GAP] = (
-                    0.75,
-                    "Capacity or overload keywords.",
-                )
-            elif any(
-                k in norm
-                for k in (
-                    "staff",
-                    "karamchari",
-                    "lineman",
-                    "doctor",
-                    "vacant",
-                    "kami",
-                    "absent",
-                    "crew",
-                )
-            ):
-                scores[CauseType.STAFF_RESOURCE] = (
-                    0.75,
-                    "Staffing or crew-shortage keywords.",
-                )
-            elif any(
-                k in norm
-                for k in ("force", "bina", "template", "copy paste", "without visiting")
-            ):
-                scores[CauseType.PROCESS_GAP] = (
-                    0.74,
-                    "Closure-process shortcut keywords.",
-                )
-            elif tags & {"PIPELINE", "POTHOLE", "PUMP"} or any(
-                k in norm
-                for k in (
-                    "broken",
-                    "burst",
-                    "phati",
-                    "tuti",
-                    "leak",
-                    "cracked",
-                    "burnt",
-                    "jal",
-                )
-            ):
-                scores[CauseType.ASSET_FAILURE] = (
-                    0.74,
-                    "Physical asset damage/failure tags.",
-                )
+            for cause_type, keywords, conf, reason in _TEXT_RULE_TABLE:
+                if (
+                    (cause_type == CauseType.INFORMATION_GAP and "ELIGIBILITY" in tags)
+                    or (
+                        cause_type == CauseType.ASSET_FAILURE
+                        and bool(tags & {"PIPELINE", "POTHOLE", "PUMP"})
+                    )
+                    or any(k in norm for k in keywords)
+                ):
+                    scores[cause_type] = (conf, reason)
+                    break
 
         return scores
 

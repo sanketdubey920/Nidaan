@@ -33,10 +33,13 @@ class Base(DeclarativeBase):
     """Declarative base for all 15 NIDAAN SQLAlchemy models."""
 
 
-def get_db() -> Generator[Session, None, None]:
-    """Yield a database session per request."""
+def get_db() -> Generator[Session]:
+    """Yield a database session per request with automatic rollback on failure."""
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

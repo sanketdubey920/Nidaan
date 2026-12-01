@@ -102,12 +102,12 @@ export const RepeatComplaintsPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">Original ID</th>
-                <th className="py-2 pr-3">Repeat ID</th>
-                <th className="py-2 pr-3">Ward / Service</th>
-                <th className="py-2 pr-3">Days After Closure</th>
-                <th className="py-2 pr-3">Type</th>
-                <th className="py-2">Summary</th>
+                <th scope="col" className="py-2 pr-3">Original ID</th>
+                <th scope="col" className="py-2 pr-3">Repeat ID</th>
+                <th scope="col" className="py-2 pr-3">Ward / Service</th>
+                <th scope="col" className="py-2 pr-3">Days After Closure</th>
+                <th scope="col" className="py-2 pr-3">Type</th>
+                <th scope="col" className="py-2">Summary</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

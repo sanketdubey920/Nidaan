@@ -2,26 +2,26 @@
 
 from __future__ import annotations
 
-import csv
-import hashlib
-import hmac
-import io
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import datetime
 
-import openpyxl
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth_utils import get_optional_user, require_roles
-from app.config import HMAC_SECRET
-from core.redaction import redact_pii
+from app.auth_utils import (
+    enforce_department_scope,
+    get_optional_user,
+    official_department,
+    require_roles,
+)
+from app.config import MAX_UPLOAD_ZIP_UNCOMPRESSED_BYTES
+from app.security import PostRateLimiter
 from database.models import (
     AlertModel,
     AuditLogModel,
     ClosureIntegrityRecord,
     Complaint,
-    DatasetUpload,
     InterventionModel,
     IssueCaseModel,
     RepeatComplaintRelationship,
@@ -29,9 +29,16 @@ from database.models import (
     User,
 )
 from database.session import get_db
+from services.upload_service import (
+    ingest_complaint_rows,
+    parse_uploaded_complaints,
+    read_bounded_upload,
+    sanitize_upload_filename,
+)
 
 router = APIRouter(prefix="/api", tags=["complaints"])
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+_upload_rate_limiter = PostRateLimiter()
 
 
 def _parse_iso_date(value: str) -> datetime:
@@ -45,15 +52,14 @@ def _parse_iso_date(value: str) -> datetime:
         ) from exc
 
 
-@router.get("/dashboard/overview")
-def dashboard_overview(
-    department: str | None = None,
-    district: str | None = None,
-    category: str | None = None,
-    date_from: str | None = None,
-    db: Session = Depends(get_db),
-) -> dict[str, object]:
-    """Return Overview Dashboard KPIs, charts, and summary panels."""
+def _query_filtered_overview_rows(
+    db: Session,
+    department: str | None,
+    district: str | None,
+    category: str | None,
+    date_from: str | None,
+) -> tuple[list[Complaint], list[Complaint], list[IssueCaseModel]]:
+    """Query filtered complaints, unfiltered filter-option source, and matching cases."""
     q = db.query(Complaint)
     if department:
         q = q.filter(Complaint.department == department)
@@ -63,13 +69,7 @@ def dashboard_overview(
         q = q.filter(Complaint.service_category == category)
     if date_from:
         q = q.filter(Complaint.created_at >= _parse_iso_date(date_from))
-
     rows = q.all()
-    total = len(rows)
-    repeat_ids = {
-        r.repeat_complaint_id for r in db.query(RepeatComplaintRelationship).all()
-    }
-    repeat_count = sum(1 for r in rows if r.complaint_id in repeat_ids)
 
     cases_q = db.query(IssueCaseModel)
     if department:
@@ -80,16 +80,20 @@ def dashboard_overview(
         cases_q = cases_q.filter(IssueCaseModel.service_category == category)
     cases = cases_q.order_by(IssueCaseModel.priority_score.desc()).all()
 
-    high_priority = sum(1 for c in cases if c.priority_label in ("High", "Critical"))
-    cis_rows = db.query(ClosureIntegrityRecord).filter(
-        ClosureIntegrityRecord.suppressed.is_(False),
-        ClosureIntegrityRecord.cis_score.is_not(None),
+    all_rows = (
+        rows
+        if not (department or district or category or date_from)
+        else db.query(Complaint).all()
     )
-    if department:
-        cis_rows = cis_rows.filter(ClosureIntegrityRecord.department == department)
-    cis_vals = [float(r.cis_score) for r in cis_rows.all() if r.cis_score is not None]
-    avg_cis = round(sum(cis_vals) / len(cis_vals), 1) if cis_vals else None
+    return rows, all_rows, cases
 
+
+def _aggregate_overview_series(rows: list[Complaint], repeat_ids: set[str]) -> tuple[
+    dict[str, dict[str, int]],
+    dict[str, int],
+    dict[str, dict[str, int]],
+]:
+    """Compute weekly, department, and district aggregations for the overview API."""
     weekly: dict[str, dict[str, int]] = defaultdict(lambda: {"total": 0, "repeats": 0})
     dept_counts: dict[str, int] = defaultdict(int)
     dist_counts: dict[str, dict[str, int]] = defaultdict(
@@ -103,16 +107,46 @@ def dashboard_overview(
         if r.complaint_id in repeat_ids:
             weekly[wk]["repeats"] += 1
             dist_counts[r.district]["repeats"] += 1
+    return weekly, dept_counts, dist_counts
 
+
+@router.get("/dashboard/overview")
+def dashboard_overview(
+    department: str | None = None,
+    district: str | None = None,
+    category: str | None = None,
+    date_from: str | None = None,
+    user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Return Overview Dashboard KPIs, charts, and summary panels."""
+    if user and department:
+        enforce_department_scope(user, department)
+    effective_dept = official_department(user) or department
+    rows, all_rows, cases = _query_filtered_overview_rows(
+        db, effective_dept, district, category, date_from
+    )
+    total = len(rows)
+    repeat_ids = {
+        r.repeat_complaint_id for r in db.query(RepeatComplaintRelationship).all()
+    }
+    repeat_count = sum(1 for r in rows if r.complaint_id in repeat_ids)
+    high_priority = sum(1 for c in cases if c.priority_label in ("High", "Critical"))
+
+    cis_rows = db.query(ClosureIntegrityRecord).filter(
+        ClosureIntegrityRecord.suppressed.is_(False),
+        ClosureIntegrityRecord.cis_score.is_not(None),
+    )
+    if effective_dept:
+        cis_rows = cis_rows.filter(ClosureIntegrityRecord.department == effective_dept)
+    cis_vals = [float(r.cis_score) for r in cis_rows.all() if r.cis_score is not None]
+    avg_cis = round(sum(cis_vals) / len(cis_vals), 1) if cis_vals else None
+
+    weekly, dept_counts, dist_counts = _aggregate_overview_series(rows, repeat_ids)
     rc_counts: dict[str, int] = defaultdict(int)
     for rc in db.query(RootCausePrediction).all():
         rc_counts[rc.verified_cause or rc.predicted_cause] += 1
 
-    all_rows = (
-        rows
-        if not (department or district or category or date_from)
-        else db.query(Complaint).all()
-    )
     alerts = db.query(AlertModel).filter(AlertModel.status == "Active").limit(4).all()
     interventions = (
         db.query(InterventionModel)
@@ -210,16 +244,12 @@ def list_complaints(
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Paginated, filterable complaint listing (scoped for Department Official)."""
+    if user and department:
+        enforce_department_scope(user, department)
+    effective_dept = official_department(user) or department
     query = db.query(Complaint)
-    if (
-        user
-        and user.role
-        and user.role.name == "Department Official"
-        and user.department
-    ):
-        query = query.filter(Complaint.department == user.department)
-    elif department:
-        query = query.filter(Complaint.department == department)
+    if effective_dept:
+        query = query.filter(Complaint.department == effective_dept)
     if district:
         query = query.filter(Complaint.district == district)
     if category:
@@ -229,12 +259,15 @@ def list_complaints(
     if date_from:
         query = query.filter(Complaint.created_at >= _parse_iso_date(date_from))
     if q:
-        like_q = f"%{q.strip()}%"
+        escaped = (
+            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        like_q = f"%{escaped}%"
         query = query.filter(
-            (Complaint.complaint_id.ilike(like_q))
-            | (Complaint.text.ilike(like_q))
-            | (Complaint.ward.ilike(like_q))
-            | (Complaint.district.ilike(like_q))
+            (Complaint.complaint_id.ilike(like_q, escape="\\"))
+            | (Complaint.text.ilike(like_q, escape="\\"))
+            | (Complaint.ward.ilike(like_q, escape="\\"))
+            | (Complaint.district.ilike(like_q, escape="\\"))
         )
 
     total = query.count()
@@ -266,18 +299,23 @@ def list_complaints(
 
 
 @router.get("/complaints/statistics")
-def complaint_statistics(db: Session = Depends(get_db)) -> dict[str, object]:
-    """Return aggregate complaint counts by status and department."""
-    rows = db.query(Complaint).all()
-    by_status: dict[str, int] = defaultdict(int)
-    by_dept: dict[str, int] = defaultdict(int)
-    for r in rows:
-        by_status[r.status] += 1
-        by_dept[r.department] += 1
+def complaint_statistics(
+    user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    """Return aggregate complaint counts by status and department via SQL GROUP BY."""
+    dept = official_department(user)
+    status_q = db.query(Complaint.status, func.count(Complaint.id))
+    dept_q = db.query(Complaint.department, func.count(Complaint.id))
+    if dept:
+        status_q = status_q.filter(Complaint.department == dept)
+        dept_q = dept_q.filter(Complaint.department == dept)
+    by_status = {str(k): int(v) for k, v in status_q.group_by(Complaint.status).all()}
+    by_dept = {str(k): int(v) for k, v in dept_q.group_by(Complaint.department).all()}
     return {
-        "total": len(rows),
-        "by_status": dict(by_status),
-        "by_department": dict(by_dept),
+        "total": sum(by_status.values()),
+        "by_status": by_status,
+        "by_department": by_dept,
     }
 
 
@@ -291,16 +329,8 @@ def get_complaint_detail(
     c = db.query(Complaint).filter(Complaint.complaint_id == complaint_id).first()
     if c is None:
         raise HTTPException(status_code=404, detail="Complaint not found.")
-    if (
-        user
-        and user.role
-        and user.role.name == "Department Official"
-        and user.department
-        and c.department != user.department
-    ):
-        raise HTTPException(
-            status_code=403, detail="Access restricted to your assigned department."
-        )
+    if user:
+        enforce_department_scope(user, c.department)
     related = (
         db.query(Complaint)
         .filter(
@@ -338,96 +368,29 @@ def get_complaint_detail(
 
 @router.post("/complaints/upload")
 async def upload_complaints(
+    request: Request,
     file: UploadFile = File(...),
     user: User = Depends(require_roles("Analyst", "Administrator")),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Upload CSV or Excel (.xlsx) complaints with PII redaction and validation."""
-    filename = (file.filename or "").lower()
-    if not filename.endswith((".csv", ".xlsx")):
-        raise HTTPException(
-            status_code=400, detail="Only .csv or .xlsx files are supported."
-        )
-    raw = await file.read()
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="File exceeds 5 MB upload limit.")
+    _upload_rate_limiter.check(request)
+    filename = sanitize_upload_filename(file.filename)
+    raw = await read_bounded_upload(file, MAX_UPLOAD_BYTES)
 
-    parsed_rows: list[dict[str, str]] = []
-    if filename.endswith(".csv"):
-        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
-        parsed_rows = [
-            {k.strip(): str(v or "").strip() for k, v in r.items()} for r in reader
-        ]
-    else:
-        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True)
-        ws = wb.active
-        rows_iter = ws.iter_rows(values_only=True)
-        headers = [str(h or "").strip() for h in next(rows_iter, [])]
-        for row_vals in rows_iter:
-            parsed_rows.append(
-                {
-                    headers[i]: str(v or "").strip()
-                    for i, v in enumerate(row_vals)
-                    if i < len(headers)
-                }
-            )
-
-    inserted = 0
-    redactions = 0
-    for idx, r in enumerate(parsed_rows[:500]):
-        cid = r.get("complaint_id") or f"UPL-{int(datetime.now(UTC).timestamp())}-{idx}"
-        if db.query(Complaint).filter(Complaint.complaint_id == cid).first():
-            continue
-        txt = r.get("text") or r.get("description") or ""
-        if len(txt) < 3:
-            continue
-        red = redact_pii(txt)
-        redactions += red.total_redactions
-        chash = hmac.new(
-            HMAC_SECRET.encode("utf-8"),
-            (r.get("complainant_hash") or cid).encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest()[:16]
-        db.add(
-            Complaint(
-                complaint_id=cid[:64],
-                created_at=datetime.now(UTC),
-                district=r.get("district", "Synthetic District North")[:128],
-                ward=r.get("ward", "SYN-W01")[:64],
-                department=r.get("department", "Public Health Engineering")[:128],
-                service_category=r.get("service_category", r.get("category", "water"))[
-                    :64
-                ],
-                text=red.redacted_text,
-                language=r.get("language", "en")[:16],
-                complainant_hash=chash,
-                status=r.get("status", "OPEN")[:32],
-                closure_type=r.get("closure_type", "PENDING")[:32],
-                closure_remark=redact_pii(r.get("closure_remark", "")).redacted_text,
-                is_synthetic=True,
-            )
-        )
-        inserted += 1
-
-    db.add(
-        DatasetUpload(
-            filename=filename,
-            uploaded_by=user.username,
-            total_rows=len(parsed_rows),
-            processed_rows=inserted,
-            failed_rows=max(0, len(parsed_rows) - inserted),
-            pii_redactions=redactions,
-            status="Completed",
-        )
+    parsed_rows = parse_uploaded_complaints(
+        filename=filename,
+        raw=raw,
+        max_uncompressed_bytes=MAX_UPLOAD_ZIP_UNCOMPRESSED_BYTES,
     )
-    db.add(
-        AuditLogModel(
-            actor_username=user.username,
-            action="COMPLAINTS_UPLOADED",
-            module="Complaints",
-            entity_id=filename,
-            changes_summary=f"Uploaded {inserted} records; PII redactions={redactions}.",
-        )
+    summary = ingest_complaint_rows(
+        db=db,
+        parsed_rows=parsed_rows,
+        filename=filename,
+        actor_username=user.username,
     )
-    db.commit()
-    return {"inserted": inserted, "pii_redactions": redactions, "filename": filename}
+    return {
+        "inserted": summary.inserted,
+        "pii_redactions": summary.pii_redactions,
+        "filename": summary.filename,
+    }

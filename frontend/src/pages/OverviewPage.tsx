@@ -265,9 +265,9 @@ export const OverviewPage: React.FC = () => {
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2">District</th>
-                      <th className="py-2">Complaints</th>
-                      <th className="py-2">Repeat Rate</th>
+                      <th scope="col" className="py-2">District</th>
+                      <th scope="col" className="py-2">Complaints</th>
+                      <th scope="col" className="py-2">Repeat Rate</th>
                     </tr>
                   </thead>
                   <tbody>

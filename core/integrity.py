@@ -64,10 +64,12 @@ def _compute_unit_boomerang_rate(
             if c_i.closed_at is None:
                 continue
             delta_days = (c_j.created_at - c_i.closed_at).total_seconds() / 86400.0
-            if 0.0 < delta_days <= BOOMERANG_WINDOW_DAYS:
-                if float(np.dot(vectors[i], vectors[j])) >= BOOMERANG_COSINE_THRESHOLD:
-                    boomerangs += 1
-                    break
+            if (
+                0.0 < delta_days <= BOOMERANG_WINDOW_DAYS
+                and float(np.dot(vectors[i], vectors[j])) >= BOOMERANG_COSINE_THRESHOLD
+            ):
+                boomerangs += 1
+                break
     return boomerangs / len(resolved_indices)
 
 

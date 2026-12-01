@@ -32,37 +32,42 @@ from database.models import (
 )
 from database.session import Base, engine
 
+_PRIORITY_CRITICAL_MIN = 12.0
+_PRIORITY_HIGH_MIN = 7.0
+_PRIORITY_MEDIUM_MIN = 3.5
+_BOOMERANG_WINDOW_DAYS = 30
+_BURST_CRITICAL_Z = 5.0
+
 
 def _priority_label(score: float) -> str:
-    if score >= 12.0:
+    if score >= _PRIORITY_CRITICAL_MIN:
         return "Critical"
-    if score >= 7.0:
+    if score >= _PRIORITY_HIGH_MIN:
         return "High"
-    if score >= 3.5:
+    if score >= _PRIORITY_MEDIUM_MIN:
         return "Medium"
     return "Low"
 
 
-def seed_database(db: Session, state: EngineState) -> None:
-    """Create tables and seed initial synthetic & RBAC data if empty."""
-    Base.metadata.create_all(bind=engine)
-
+def _seed_roles_and_users(db: Session) -> None:
+    """Seed RBAC roles and default demo accounts if absent."""
     if db.query(Role).count() == 0:
-        roles = [
-            Role(
-                name="Administrator",
-                description="Full platform & user governance access",
-            ),
-            Role(
-                name="Department Official",
-                description="Review Issue Cases, verify root causes, manage interventions",
-            ),
-            Role(
-                name="Analyst",
-                description="Read-only analytics, reports, and impact review",
-            ),
-        ]
-        db.add_all(roles)
+        db.add_all(
+            [
+                Role(
+                    name="Administrator",
+                    description="Full platform & user governance access",
+                ),
+                Role(
+                    name="Department Official",
+                    description="Review Issue Cases, verify root causes, manage interventions",
+                ),
+                Role(
+                    name="Analyst",
+                    description="Read-only analytics, reports, and impact review",
+                ),
+            ]
+        )
         db.flush()
     role_map = {r.name: r.id for r in db.query(Role).all()}
 
@@ -96,6 +101,9 @@ def seed_database(db: Session, state: EngineState) -> None:
             ]
         )
 
+
+def _seed_taxonomy(db: Session) -> None:
+    """Seed departments and synthetic Madhya Pradesh districts if empty."""
     if db.query(Department).count() == 0:
         db.add_all(
             [
@@ -106,7 +114,6 @@ def seed_database(db: Session, state: EngineState) -> None:
         )
 
     if db.query(District).count() == 0:
-        # Reference MP regional centroids for synthetic demo districts
         db.add_all(
             [
                 District(
@@ -140,6 +147,9 @@ def seed_database(db: Session, state: EngineState) -> None:
             ]
         )
 
+
+def _seed_complaints_and_cases(db: Session, state: EngineState) -> None:
+    """Seed de-identified complaints, Issue Cases, and repeat links."""
     if db.query(Complaint).count() == 0:
         for c in state.complaints:
             db.add(
@@ -166,7 +176,10 @@ def seed_database(db: Session, state: EngineState) -> None:
 
     if db.query(IssueCaseModel).count() == 0:
         for ic in state.cases:
-            title = f"{ic.service_category.title()} cluster in {ic.ward} ({', '.join(ic.concept_tags[:2]) or 'Recurring'})"
+            title = (
+                f"{ic.service_category.title()} cluster in {ic.ward} "
+                f"({', '.join(ic.concept_tags[:2]) or 'Recurring'})"
+            )
             db.add(
                 IssueCaseModel(
                     issue_id=ic.case_id,
@@ -210,43 +223,47 @@ def seed_database(db: Session, state: EngineState) -> None:
             )
 
     if db.query(RepeatComplaintRelationship).count() == 0:
-        # Populate boomerang relationships from closed RESOLVED -> follow-up in 30d
-        resolved = [
-            c
-            for c in state.complaints
-            if c.closure_type.value == "RESOLVED" and c.closed_at
-        ]
-        seen_pairs: set[tuple[str, str]] = set()
-        for r_c in resolved[:150]:
-            for follow in state.complaints:
-                if follow.complaint_id == r_c.complaint_id:
-                    continue
-                if (
-                    follow.ward != r_c.ward
-                    or follow.service_category != r_c.service_category
-                ):
-                    continue
-                if r_c.closed_at is None:
-                    continue
-                delta = (follow.created_at - r_c.closed_at).days
-                if (
-                    0 < delta <= 30
-                    and (r_c.complaint_id, follow.complaint_id) not in seen_pairs
-                ):
-                    seen_pairs.add((r_c.complaint_id, follow.complaint_id))
-                    db.add(
-                        RepeatComplaintRelationship(
-                            original_complaint_id=r_c.complaint_id,
-                            repeat_complaint_id=follow.complaint_id,
-                            ward=r_c.ward,
-                            service_category=r_c.service_category,
-                            days_after_closure=delta,
-                            similarity=0.75,
-                            is_boomerang=True,
-                        )
-                    )
-                    break
+        _seed_repeat_links(db, state)
 
+
+def _seed_repeat_links(db: Session, state: EngineState) -> None:
+    """Populate 30-day boomerang links between resolved and follow-up complaints."""
+    resolved = [
+        c
+        for c in state.complaints
+        if c.closure_type.value == "RESOLVED" and c.closed_at
+    ]
+    seen_pairs: set[tuple[str, str]] = set()
+    for r_c in resolved[:150]:
+        if r_c.closed_at is None:
+            continue
+        for follow in state.complaints:
+            if (
+                follow.complaint_id == r_c.complaint_id
+                or follow.ward != r_c.ward
+                or follow.service_category != r_c.service_category
+            ):
+                continue
+            delta = (follow.created_at - r_c.closed_at).days
+            pair = (r_c.complaint_id, follow.complaint_id)
+            if 0 < delta <= _BOOMERANG_WINDOW_DAYS and pair not in seen_pairs:
+                seen_pairs.add(pair)
+                db.add(
+                    RepeatComplaintRelationship(
+                        original_complaint_id=r_c.complaint_id,
+                        repeat_complaint_id=follow.complaint_id,
+                        ward=r_c.ward,
+                        service_category=r_c.service_category,
+                        days_after_closure=delta,
+                        similarity=0.75,
+                        is_boomerang=True,
+                    )
+                )
+                break
+
+
+def _seed_integrity_and_alerts(db: Session, state: EngineState) -> None:
+    """Seed office-level CIS records and EWMA / escalation alerts."""
     if db.query(ClosureIntegrityRecord).count() == 0:
         for u in state.integrity:
             db.add(
@@ -270,7 +287,7 @@ def seed_database(db: Session, state: EngineState) -> None:
             db.add(
                 AlertModel(
                     title=f"EWMA Burst in {b.ward} ({b.service_category})",
-                    severity="Critical" if b.z_score >= 5.0 else "High",
+                    severity="Critical" if b.z_score >= _BURST_CRITICAL_Z else "High",
                     location=f"{b.ward}, {b.district}",
                     department="Public Health Engineering",
                     service_category=b.service_category,
@@ -294,21 +311,21 @@ def seed_database(db: Session, state: EngineState) -> None:
                 )
             )
 
+
+def _seed_interventions_and_meta(db: Session, state: EngineState) -> None:
+    """Seed interventions, DiD measurements, initial audit log, and upload entry."""
     if db.query(InterventionModel).count() == 0:
         for iv in state.interventions:
+            is_water = iv["service_category"] == "water"
             db.add(
                 InterventionModel(
                     intervention_id=iv["intervention_id"],
                     related_issue_id=state.cases[0].case_id if state.cases else None,
-                    root_cause=(
-                        "ASSET_FAILURE"
-                        if iv["service_category"] == "water"
-                        else "INFORMATION_GAP"
-                    ),
+                    root_cause="ASSET_FAILURE" if is_water else "INFORMATION_GAP",
                     recommended_action=iv["description"],
                     department=(
                         "Public Health Engineering"
-                        if iv["service_category"] == "water"
+                        if is_water
                         else "Urban Administration"
                     ),
                     ward=iv["ward"],
@@ -348,7 +365,10 @@ def seed_database(db: Session, state: EngineState) -> None:
                 action="INITIAL_SEED",
                 module="Database",
                 entity_id="SYSTEM",
-                changes_summary=f"Seeded {len(state.complaints)} de-identified records and {len(state.cases)} Issue Cases.",
+                changes_summary=(
+                    f"Seeded {len(state.complaints)} de-identified records "
+                    f"and {len(state.cases)} Issue Cases."
+                ),
             )
         )
 
@@ -365,4 +385,13 @@ def seed_database(db: Session, state: EngineState) -> None:
             )
         )
 
+
+def seed_database(db: Session, state: EngineState) -> None:
+    """Create tables and seed initial synthetic & RBAC data if empty."""
+    Base.metadata.create_all(bind=engine)
+    _seed_roles_and_users(db)
+    _seed_taxonomy(db)
+    _seed_complaints_and_cases(db, state)
+    _seed_integrity_and_alerts(db, state)
+    _seed_interventions_and_meta(db, state)
     db.commit()

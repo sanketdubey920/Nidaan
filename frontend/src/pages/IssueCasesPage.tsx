@@ -4,31 +4,8 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LangContext";
 import { Badge, Card, EmptyState, ErrorState, PageHeader, SkeletonBlock } from "../components/UI";
-
-interface IssueCaseRow {
-  issue_id: string;
-  title: string;
-  department: string;
-  district: string;
-  location: string;
-  related_complaints: number;
-  distinct_complainants: number;
-  priority: string;
-  priority_score: number;
-  status: string;
-  symptom_loop: boolean;
-  created_date: string;
-}
-
-interface IssueCaseResponse {
-  summary: {
-    total: number;
-    high_priority: number;
-    under_investigation: number;
-    resolved: number;
-  };
-  items: IssueCaseRow[];
-}
+import type { IssueCaseResponse } from "../types/domain";
+import { priorityBadgeVariant } from "../utils/badges";
 
 export const IssueCasesPage: React.FC = () => {
   const { user } = useAuth();
@@ -72,10 +49,10 @@ export const IssueCasesPage: React.FC = () => {
         <>
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              { label: "Total Issue Cases", value: data.summary.total },
-              { label: "High / Critical Priority", value: data.summary.high_priority },
-              { label: "Under Investigation", value: data.summary.under_investigation },
-              { label: "Resolved Issues", value: data.summary.resolved },
+              { label: bi("Total Issue Cases", "कुल समस्या प्रकरण"), value: data.summary.total },
+              { label: bi("High / Critical Priority", "उच्च / गंभीर प्राथमिकता"), value: data.summary.high_priority },
+              { label: bi("Under Investigation", "जांच के अधीन"), value: data.summary.under_investigation },
+              { label: bi("Resolved Issues", "समाधान किए गए प्रकरण"), value: data.summary.resolved },
             ].map((s) => (
               <div key={s.label} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
                 <div className="text-xs font-medium text-slate-500">{s.label}</div>
@@ -85,21 +62,27 @@ export const IssueCasesPage: React.FC = () => {
           </div>
 
           {data.items.length === 0 ? (
-            <EmptyState title="No Issue Cases" message="No clusters meet the 3-distinct-complainant threshold." />
+            <EmptyState
+              title={bi("No Issue Cases", "कोई समस्या प्रकरण नहीं")}
+              message={bi(
+                "No clusters meet the 3-distinct-complainant threshold.",
+                "कोई भी समूह 3-विशिष्ट-शिकायतकर्ता सीमा को पूरा नहीं करता।"
+              )}
+            />
           ) : (
             <Card>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2.5 pr-3">Issue ID</th>
-                      <th className="py-2.5 pr-3">Issue Title</th>
-                      <th className="py-2.5 pr-3">Department</th>
-                      <th className="py-2.5 pr-3">District / Location</th>
-                      <th className="py-2.5 pr-3">Complaints</th>
-                      <th className="py-2.5 pr-3">Priority</th>
-                      <th className="py-2.5 pr-3">Status</th>
-                      <th className="py-2.5">Created Date</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Issue ID", "प्रकरण आईडी")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Issue Title", "प्रकरण शीर्षक")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Department", "विभाग")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("District / Location", "जिला / स्थान")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Complaints", "शिकायतें")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Priority", "प्राथमिकता")}</th>
+                      <th scope="col" className="py-2.5 pr-3">{bi("Status", "स्थिति")}</th>
+                      <th scope="col" className="py-2.5">{bi("Created Date", "निर्माण तिथि")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -126,15 +109,7 @@ export const IssueCasesPage: React.FC = () => {
                           {ic.related_complaints} ({ic.distinct_complainants} distinct)
                         </td>
                         <td className="py-2.5 pr-3">
-                          <Badge
-                            variant={
-                              ic.priority === "Critical"
-                                ? "red"
-                                : ic.priority === "High"
-                                ? "amber"
-                                : "emerald"
-                            }
-                          >
+                          <Badge variant={priorityBadgeVariant(ic.priority)}>
                             {ic.priority} ({ic.priority_score})
                           </Badge>
                         </td>

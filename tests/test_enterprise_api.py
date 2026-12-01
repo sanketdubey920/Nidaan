@@ -90,9 +90,21 @@ def test_enterprise_endpoints_and_csv_upload(client: TestClient) -> None:
     assert client.get("/api/reports").status_code == 200
     assert client.get("/api/audit-logs").status_code == 200
 
-    # Root cause feedback
+    # Cross-department root cause feedback blocked (403) for Department Official
+    assert (
+        client.post(
+            "/api/root-cause/CASE-0001/feedback",
+            json={"decision": "Accept", "comments": "Cross-dept should fail"},
+            headers=headers,
+        ).status_code
+        == 403
+    )
+
+    # Own-department root cause feedback succeeds (200)
+    rc_list = client.get("/api/root-cause", headers=headers).json()
+    own_issue_id = rc_list[0]["issue_id"]
     fb = client.post(
-        "/api/root-cause/CASE-0001/feedback",
+        f"/api/root-cause/{own_issue_id}/feedback",
         json={"decision": "Accept", "comments": "Verified in ward"},
         headers=headers,
     )

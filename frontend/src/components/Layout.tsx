@@ -76,6 +76,7 @@ export const Layout: React.FC = () => {
           { to: "/official/impact", label: bi("Impact Verification", "प्रभाव सत्यापन"), icon: BarChart3 },
           { to: "/official/reports", label: bi("Department Reports", "विभागीय रिपोर्ट"), icon: FileBarChart },
           { to: "/official/notifications", label: bi("Notifications", "सूचनाएं"), icon: Bell },
+          { to: "/official/settings", label: bi("Settings", "सेटिंग्स"), icon: Settings },
         ]
       : [
           { to: "/analyst", label: bi("Overview", "अवलोकन"), icon: LayoutDashboard, end: true },
@@ -90,6 +91,7 @@ export const Layout: React.FC = () => {
           { to: "/analyst/early-warnings", label: bi("Early Warning Analytics", "चेतावनी विश्लेषण"), icon: AlertTriangle },
           { to: "/analyst/impact", label: bi("Impact Analytics", "प्रभाव विश्लेषण"), icon: BarChart3 },
           { to: "/analyst/reports", label: bi("Reports & Briefs", "रिपोर्ट एवं संक्षिप्त"), icon: FileBarChart },
+          { to: "/analyst/settings", label: bi("Settings", "सेटिंग्स"), icon: Settings },
         ];
 
   const handleSearch = (e: React.FormEvent) => {
@@ -139,6 +141,7 @@ export const Layout: React.FC = () => {
             onClick={() => setCollapsed((c) => !c)}
             className="hidden rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:inline-flex"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
           >
             {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </button>
@@ -201,6 +204,7 @@ export const Layout: React.FC = () => {
               onClick={() => setMobileOpen((o) => !o)}
               className="rounded-md p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
               aria-label="Toggle navigation menu"
+              aria-expanded={mobileOpen}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -249,6 +253,8 @@ export const Layout: React.FC = () => {
                 onClick={() => setShowNotifs((s) => !s)}
                 className="relative rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
                 aria-label="Notification Center"
+                aria-expanded={showNotifs}
+                aria-haspopup="true"
               >
                 <Bell className="h-4 w-4" />
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-600" />

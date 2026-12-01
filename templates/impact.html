@@ -9,7 +9,7 @@
     <input type="hidden" name="lang" value="{{ lang }}">
     <div class="form-row">
       <label for="week-slider">Replay up to Week: <span id="week-val">{{ week }}</span></label>
-      <input id="week-slider" name="week" type="range" min="1" max="26" value="{{ week }}" oninput="document.getElementById('week-val').textContent=this.value">
+      <input id="week-slider" name="week" type="range" min="1" max="26" value="{{ week }}">
     </div>
     <button type="submit" class="btn btn-primary">Run Replay</button>
   </form>

@@ -104,6 +104,7 @@ export function App() {
               <Route path="impact" element={<ImpactPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="notifications" element={<EarlyWarningsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
 
             {/* 3. ANALYST PORTAL */}
@@ -128,7 +129,10 @@ export function App() {
               <Route path="early-warnings" element={<EarlyWarningsPage />} />
               <Route path="impact" element={<ImpactPage />} />
               <Route path="reports" element={<ReportsPage />} />
+              <Route path="settings" element={<SettingsPage />} />
             </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

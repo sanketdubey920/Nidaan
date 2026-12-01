@@ -1,30 +1,73 @@
-# NIDAAN Architecture & Complexity
+# NIDAAN Architecture & Engineering Guide
 
-## Data Flow
+## 1. System Architecture & Layer Boundaries
 
-```text
-Synthetic CSV (de-identified)
-  -> core/redaction.py (FR-1: PII scrubbed before any processing)
-  -> core/normalize.py (FR-2: Devanagari->Roman, phonetic collapse, lexicon.yaml tags)
-  -> core/features.py  (TF-IDF char n-grams 2-5 + 2x concept tags)
-  -> Blocking by (district, ward, service_category)
-       |-- core/dedup.py     (FR-3: cosine >= 0.80, 14d, salted-HMAC distinct count)
-       |-- core/cases.py     (FR-4: agglomerative clustering, >=3 distinct, <=45d)
-       |-- core/causes.py    (FR-5: hybrid rules + logistic regression + playbook.yaml)
-       |-- core/priority.py  (FR-7: 4-factor transparent score)
-  -> core/integrity.py (FR-6: boomerang, force-closure, template, mismatch, k-anon n>=5)
-  -> core/alerts.py    (FR-8, 9, 16, 17: EWMA burst, Escalation Radar, lag hint, silent areas)
-  -> core/impact.py    (FR-11: 8w pre/post DiD with matched control ward)
-  -> core/replay.py    (FR-12: time-travel replay vs 30-pending manual baseline)
-  -> FastAPI + Jinja2  (FR-10, 13, 14, 15, 18, 19)
+NIDAAN enforces clean separation between transport/HTTP routing, application services, pure-Python AI/ML domain logic, persistence models, and the React UI:
+
+```mermaid
+flowchart LR
+    UI["React 19 + TS Frontend<br/>(Home / Login / Admin / Official / Analyst)"] -->|"HTTPS / JSON + Bearer JWT + X-Request-ID"| API
+    subgraph Backend ["FastAPI Backend (Python 3.13)"]
+        MW["Security & Observability Middleware<br/>TrustedHost · RequestBodyLimit · CSP/HSTS · CorrelationId"] --> API
+        API["api/ Routers<br/>auth · admin · workspace · complaints · intel_* · ops · ssr"] --> SVC["services/<br/>upload_service.py"]
+        API --> CORE["core/ (Infrastructure-Free Domain & ML)<br/>normalize · redaction · dedup · features · causes<br/>cases · integrity · priority · alerts · impact · replay · scorecard · boomerang"]
+        SVC --> CORE
+        API --> DB["database/<br/>SQLAlchemy 2.0 ORM · Alembic · Rollback-Safe Session"]
+        SVC --> DB
+    end
+    DB --> PG[("SQLite (dev) / PostgreSQL 16 (prod)")]
 ```
 
-## Big-O Efficiency Analysis
+```
+frontend/ (React 19 + TS + Tailwind v4 + Vite 8)
+   ├── components/                # Layout, UI primitives, ComplaintDetailModal
+   ├── types/                     # Shared domain TypeScript interfaces (domain.ts)
+   └── utils/                     # Pure UI helpers (badge variant mappers, safe CSV export, API errors)
+   │  REST (HTTPS / JSON, Bearer JWT, X-Request-ID)
+   ▼
+api/ (FastAPI Routers & Request Validation)
+   ├── routes_auth.py             # Single-use SVG CAPTCHA JWT, login lockout, /refresh, /change-password, /logout
+   ├── routes_portals.py          # Composite router combining routes_admin + routes_workspace
+   │     ├── routes_admin.py      # Administrator governance (/admin/*)
+   │     └── routes_workspace.py  # Official (/official/*), Analyst (/analyst/*), Public feedback
+   ├── routes_complaints.py       # Overview KPIs, SQL statistics, filtered complaints, upload HTTP endpoint
+   ├── routes_intelligence.py     # Composite router combining analytics + actions sub-routers
+   │     ├── routes_intel_analytics.py # Issue cases, root cause, repeats, CIS, SQL geographic APIs
+   │     └── routes_intel_actions.py   # Alerts, interventions, DiD impact, reports, audit logs
+   ├── routes_cases.py            # Legacy public /cases API & officer feedback
+   ├── routes_ops.py              # Integrity, alerts, escalations, scorecard, replay, intake deflection, brief
+   └── routes_ssr.py              # WCAG-compliant Jinja2 HTML pages (/integrity, /impact, /intake, etc.)
+   │
+   ├──► services/ (Application Service Layer)
+   │      upload_service.py       # CSV/XLSX parsing, streaming cap, magic-byte/Zip-Slip guards, ingestion
+   │
+   ├──► core/ (Infrastructure-Free Domain & ML Logic)
+   │      normalize, redaction, dedup, features, causes, cases,
+   │      integrity, priority, alerts, impact, replay, scorecard, boomerang
+   │
+   └──► database/ (SQLAlchemy 2.0 ORM, Rollback-Safe Session, Seeder, Alembic)
+```
 
-Let $N$ be total complaints (~600), $B$ be number of `(district, ward, service_category)` blocks, and $m = N/B$ be average block size (~10–25):
+## 2. Architecture Decision Records (ADRs)
 
-- **PII Redaction & Normalisation**: $O(N \cdot L)$ where $L$ is average text length.
-- **TF-IDF + Concept Features**: $O(N \cdot L)$ sparse construction; L2-normalised dense projection for fast dot-product similarity.
-- **Near-Duplicate & Agglomerative Clustering**: Blocking reduces all-pairs $O(N^2)$ to $O(B \cdot m^2)$ — roughly a $B\times$ speedup (~40x on 20 wards x 3 services).
-- **EWMA Burst Alerts**: $O(N + W \cdot D)$ where $W$ is ward-service series and $D$ is days (182).
-- **Startup & Latency**: Computed once at FastAPI startup and cached in `EngineState`; typical API `GET` latency is under 10 ms (well within the 300 ms budget).
+1. **Infrastructure-Free `core/` Package**: All clustering, NLP normalization, CIS, DiD impact, and pre-closure boomerang risk scoring live in `core/` operating on plain dataclasses/Pydantic schemas so unit tests run deterministically without a DB or FastAPI server.
+2. **Single-Use Signed CAPTCHA JWTs (`typ="captcha"`, `jti`) + Revocable Access JWTs (`typ="access"`, `iss`, `aud`, `jti`, `sgen`)**: Prevents CAPTCHA token replay, rejects CAPTCHA tokens if presented as Bearer authorization credentials, and revokes access tokens on logout, refresh, password change, or admin account updates.
+3. **k-Anonymity (`n >= 5`) & PII Redaction by Design**: Citizen names/phones/Aadhaar/PAN/PIN codes/tokens are scrubbed before DB insert and log emission (`PIIRedactingFilter`), and small office closures below `n = 5` are suppressed cleanly.
+4. **Centralized Middleware & Safe Failure Handling**:
+   - `TrustedHostMiddleware` validates incoming `Host` headers against `ALLOWED_HOSTS`.
+   - `RequestBodyLimitMiddleware` caps non-upload JSON payloads (`1 MB`) before JSON parsing.
+   - `CorrelationIdMiddleware` assigns `X-Request-ID` to every response and log line.
+   - `SecurityHeadersMiddleware` sets CSP (`script-src 'self'`), `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`, `COOP`, `CORP`, production HSTS, and `no-store` on auth routes.
+   - `get_db()` automatically executes `db.rollback()` on unhandled exceptions; centralized handlers return `{detail, request_id}` without stack-trace disclosure.
+
+## 3. Environment Variables
+
+| Variable | Purpose | Production Requirement |
+| :--- | :--- | :--- |
+| `NIDAAN_ENV` | `development` or `production` | Must be `production` in live deployments |
+| `NIDAAN_JWT_SECRET` | HS256 JWT signing key | Required >= 32 random chars in `production` (startup fails fast otherwise) |
+| `NIDAAN_HMAC_SECRET` | Complainant ID pseudonymization key | Required >= 32 random chars in `production` |
+| `DATABASE_URL` | SQLAlchemy DB URL (SQLite dev / PostgreSQL prod) | Set to PostgreSQL DSN in Docker/prod |
+| `NIDAAN_ALLOWED_ORIGINS` | Comma-separated CORS origins | Restrict to deployed frontend origins |
+| `NIDAAN_ALLOWED_HOSTS` | Comma-separated TrustedHost allowlist | Restrict to deployed domains |
+| `NIDAAN_RATE_LIMIT_PER_MIN` | Sliding-window per-IP request limit | Default `60` |

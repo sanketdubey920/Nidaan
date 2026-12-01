@@ -157,13 +157,13 @@ export const InterventionsPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2.5 pr-3">ID</th>
-                  <th className="py-2.5 pr-3">Action</th>
-                  <th className="py-2.5 pr-3">Dept / Location</th>
-                  <th className="py-2.5 pr-3">Root Cause</th>
-                  <th className="py-2.5 pr-3">Progress</th>
-                  <th className="py-2.5 pr-3">Status</th>
-                  <th className="py-2.5">Manage</th>
+                  <th scope="col" className="py-2.5 pr-3">ID</th>
+                  <th scope="col" className="py-2.5 pr-3">Action</th>
+                  <th scope="col" className="py-2.5 pr-3">Dept / Location</th>
+                  <th scope="col" className="py-2.5 pr-3">Root Cause</th>
+                  <th scope="col" className="py-2.5 pr-3">Progress</th>
+                  <th scope="col" className="py-2.5 pr-3">Status</th>
+                  <th scope="col" className="py-2.5">Manage</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

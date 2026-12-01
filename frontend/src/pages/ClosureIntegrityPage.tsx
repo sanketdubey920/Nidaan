@@ -73,15 +73,15 @@ export const ClosureIntegrityPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">Department</th>
-                <th className="py-2 pr-3">Unit (Ward)</th>
-                <th className="py-2 pr-3">Closed (n)</th>
-                <th className="py-2 pr-3">CIS Score</th>
-                <th className="py-2 pr-3">Band</th>
-                <th className="py-2 pr-3">Boomerang</th>
-                <th className="py-2 pr-3">Force Close</th>
-                <th className="py-2 pr-3">Template Remark</th>
-                <th className="py-2">Mismatch</th>
+                <th scope="col" className="py-2 pr-3">Department</th>
+                <th scope="col" className="py-2 pr-3">Unit (Ward)</th>
+                <th scope="col" className="py-2 pr-3">Closed (n)</th>
+                <th scope="col" className="py-2 pr-3">CIS Score</th>
+                <th scope="col" className="py-2 pr-3">Band</th>
+                <th scope="col" className="py-2 pr-3">Boomerang</th>
+                <th scope="col" className="py-2 pr-3">Force Close</th>
+                <th scope="col" className="py-2 pr-3">Template Remark</th>
+                <th scope="col" className="py-2">Mismatch</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

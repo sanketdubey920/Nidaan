@@ -70,13 +70,13 @@ export const ImpactPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">ID</th>
-                <th className="py-2 pr-3">Treated / Control</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Treated (Pre → Post)</th>
-                <th className="py-2 pr-3">Control (Pre → Post)</th>
-                <th className="py-2 pr-3">DiD Change</th>
-                <th className="py-2">Caveat</th>
+                <th scope="col" className="py-2 pr-3">ID</th>
+                <th scope="col" className="py-2 pr-3">Treated / Control</th>
+                <th scope="col" className="py-2 pr-3">Action</th>
+                <th scope="col" className="py-2 pr-3">Treated (Pre → Post)</th>
+                <th scope="col" className="py-2 pr-3">Control (Pre → Post)</th>
+                <th scope="col" className="py-2 pr-3">DiD Change</th>
+                <th scope="col" className="py-2">Caveat</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

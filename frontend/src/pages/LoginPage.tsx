@@ -122,10 +122,18 @@ export const LoginPage: React.FC = () => {
       />
       <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-white/20 via-transparent to-[#F8FAFC]/30 dark:from-slate-950/80 dark:via-slate-900/75 dark:to-slate-950/85" />
 
-      <main className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-10">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-[#0284C7] focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        {bi("Skip to main content", "मुख्य सामग्री पर जाएं")}
+      </a>
+
+      <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-10">
         <div className="mb-3 flex w-full items-center justify-end gap-2">
           <button
             type="button"
+            aria-label="Switch language"
             onClick={() => setLang(lang === "en" ? "hi" : "en")}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50"
           >
@@ -183,6 +191,7 @@ export const LoginPage: React.FC = () => {
                 <button
                   key={p.username}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => {
                     setUsername(p.username);
                     setPassword(p.pass);
@@ -254,6 +263,7 @@ export const LoginPage: React.FC = () => {
                   onClick={() => setShowPass((s) => !s)}
                   className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-700"
                   aria-label={showPass ? "Hide password" : "Show password"}
+                  aria-pressed={showPass}
                 >
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -308,6 +318,7 @@ export const LoginPage: React.FC = () => {
               </label>
               <button
                 type="button"
+                aria-expanded={forgotOpen}
                 onClick={() => setForgotOpen((f) => !f)}
                 className="font-medium text-[#0284C7] hover:underline"
               >

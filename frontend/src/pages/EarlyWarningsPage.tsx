@@ -4,20 +4,8 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LangContext";
 import { Badge, Card, EmptyState, ErrorState, PageHeader, SkeletonBlock } from "../components/UI";
-
-interface AlertItem {
-  id: number;
-  title: string;
-  severity: string;
-  location: string;
-  department: string;
-  service_category: string;
-  complaint_increase_pct: number;
-  related_issue_id: string | null;
-  status: string;
-  acknowledged_by: string | null;
-  detection_date: string;
-}
+import type { AlertItem } from "../types/domain";
+import { severityBadgeVariant } from "../utils/badges";
 
 export const EarlyWarningsPage: React.FC = () => {
   const { hasRole } = useAuth();
@@ -75,14 +63,14 @@ export const EarlyWarningsPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2.5 pr-3">Alert Title</th>
-                  <th className="py-2.5 pr-3">Severity</th>
-                  <th className="py-2.5 pr-3">Location</th>
-                  <th className="py-2.5 pr-3">Department / Service</th>
-                  <th className="py-2.5 pr-3">Signal %</th>
-                  <th className="py-2.5 pr-3">Detected</th>
-                  <th className="py-2.5 pr-3">Status</th>
-                  <th className="py-2.5">Action</th>
+                  <th scope="col" className="py-2.5 pr-3">Alert Title</th>
+                  <th scope="col" className="py-2.5 pr-3">Severity</th>
+                  <th scope="col" className="py-2.5 pr-3">Location</th>
+                  <th scope="col" className="py-2.5 pr-3">Department / Service</th>
+                  <th scope="col" className="py-2.5 pr-3">Signal %</th>
+                  <th scope="col" className="py-2.5 pr-3">Detected</th>
+                  <th scope="col" className="py-2.5 pr-3">Status</th>
+                  <th scope="col" className="py-2.5">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -99,7 +87,7 @@ export const EarlyWarningsPage: React.FC = () => {
                       )}
                     </td>
                     <td className="py-2.5 pr-3">
-                      <Badge variant={a.severity === "Critical" ? "red" : "amber"}>{a.severity}</Badge>
+                      <Badge variant={severityBadgeVariant(a.severity)}>{a.severity}</Badge>
                     </td>
                     <td className="py-2.5 pr-3">{a.location}</td>
                     <td className="py-2.5 pr-3">{a.department} ({a.service_category})</td>

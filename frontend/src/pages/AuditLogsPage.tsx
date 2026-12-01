@@ -44,12 +44,12 @@ export const AuditLogsPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">Timestamp (UTC)</th>
-                <th className="py-2 pr-3">User</th>
-                <th className="py-2 pr-3">Module</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Entity</th>
-                <th className="py-2">Summary</th>
+                <th scope="col" className="py-2 pr-3">Timestamp (UTC)</th>
+                <th scope="col" className="py-2 pr-3">User</th>
+                <th scope="col" className="py-2 pr-3">Module</th>
+                <th scope="col" className="py-2 pr-3">Action</th>
+                <th scope="col" className="py-2 pr-3">Entity</th>
+                <th scope="col" className="py-2">Summary</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

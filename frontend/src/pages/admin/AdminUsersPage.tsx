@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { api } from "../../lib/api";
 import { useLang } from "../../context/LangContext";
 import { Badge, Card, ErrorState, PageHeader, SkeletonBlock } from "../../components/UI";
+import { extractApiError } from "../../utils/errors";
 
 interface AdminUser {
   id: number;
@@ -48,6 +49,7 @@ export const AdminUsersPage: React.FC = () => {
 
   const createUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
       await api.post("/admin/users", {
         username: email.trim(),
@@ -62,14 +64,19 @@ export const AdminUsersPage: React.FC = () => {
       setEmail("");
       setPassword("");
       void load();
-    } catch {
-      setError("Unable to create user.");
+    } catch (err: unknown) {
+      setError(extractApiError(err, bi("Unable to create user.", "उपयोगकर्ता बनाने में असमर्थ।")));
     }
   };
 
   const toggleActive = async (u: AdminUser) => {
-    await api.patch(`/admin/users/${u.id}`, { is_active: !u.is_active });
-    void load();
+    setError(null);
+    try {
+      await api.patch(`/admin/users/${u.id}`, { is_active: !u.is_active });
+      void load();
+    } catch (err: unknown) {
+      setError(extractApiError(err, bi("Unable to update user status.", "उपयोगकर्ता स्थिति अपडेट करने में असमर्थ।")));
+    }
   };
 
   return (
@@ -97,6 +104,7 @@ export const AdminUsersPage: React.FC = () => {
             <input
               type="text"
               required
+              aria-label="Full Name"
               placeholder="Full Name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
@@ -105,6 +113,7 @@ export const AdminUsersPage: React.FC = () => {
             <input
               type="email"
               required
+              aria-label="Email or Username"
               placeholder="Email / Username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -113,13 +122,15 @@ export const AdminUsersPage: React.FC = () => {
             <input
               type="password"
               required
-              minLength={6}
-              placeholder="Initial Password"
+              minLength={8}
+              aria-label={bi("Initial Password (min 8 chars, mixed case + number)", "प्रारंभिक पासवर्ड (न्यूनतम 8 अक्षर)")}
+              placeholder={bi("Password (8+ chars, Aa1)", "पासवर्ड (8+ अक्षर, Aa1)")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
             />
             <select
+              aria-label="Select Role"
               value={roleName}
               onChange={(e) => setRoleName(e.target.value)}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
@@ -130,6 +141,7 @@ export const AdminUsersPage: React.FC = () => {
             </select>
             <input
               type="text"
+              aria-label="Department for Official"
               placeholder="Department (for Official)"
               value={dept}
               onChange={(e) => setDept(e.target.value)}
@@ -146,6 +158,7 @@ export const AdminUsersPage: React.FC = () => {
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
+            aria-label="Search users by name or email"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name or email..."
@@ -159,6 +172,7 @@ export const AdminUsersPage: React.FC = () => {
             Search
           </button>
           <select
+            aria-label="Filter users by role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
@@ -171,46 +185,48 @@ export const AdminUsersPage: React.FC = () => {
         </div>
       </Card>
 
-      {error && <ErrorState message={error} />}
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
       {loading && <SkeletonBlock rows={4} />}
       {!loading && (
         <Card>
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">Name</th>
-                <th className="py-2 pr-3">Email</th>
-                <th className="py-2 pr-3">Role</th>
-                <th className="py-2 pr-3">Department</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="py-2 pr-3 font-semibold">{u.full_name}</td>
-                  <td className="py-2 pr-3">{u.email}</td>
-                  <td className="py-2 pr-3"><Badge variant="blue">{u.role}</Badge></td>
-                  <td className="py-2 pr-3">{u.department ?? "—"}</td>
-                  <td className="py-2 pr-3">
-                    <Badge variant={u.is_active ? "emerald" : "red"}>
-                      {u.is_active ? "Active" : "Inactive"}
-                    </Badge>
-                  </td>
-                  <td className="py-2">
-                    <button
-                      type="button"
-                      onClick={() => void toggleActive(u)}
-                      className="font-semibold text-emerald-700 hover:underline"
-                    >
-                      {u.is_active ? "Deactivate" : "Activate"}
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th scope="col" className="py-2 pr-3">{bi("Name", "नाम")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Email", "ईमेल")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Role", "भूमिका")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Department", "विभाग")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Status", "स्थिति")}</th>
+                  <th scope="col" className="py-2">{bi("Actions", "कार्रवाई")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="py-2 pr-3 font-semibold">{u.full_name}</td>
+                    <td className="py-2 pr-3">{u.email}</td>
+                    <td className="py-2 pr-3"><Badge variant="blue">{u.role}</Badge></td>
+                    <td className="py-2 pr-3">{u.department ?? "—"}</td>
+                    <td className="py-2 pr-3">
+                      <Badge variant={u.is_active ? "emerald" : "red"}>
+                        {u.is_active ? bi("Active", "सक्रिय") : bi("Inactive", "निष्क्रिय")}
+                      </Badge>
+                    </td>
+                    <td className="py-2">
+                      <button
+                        type="button"
+                        onClick={() => void toggleActive(u)}
+                        className="font-semibold text-emerald-700 hover:underline"
+                      >
+                        {u.is_active ? bi("Deactivate", "निष्क्रिय करें") : bi("Activate", "सक्रिय करें")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </div>

@@ -3,6 +3,7 @@ import { Download, Printer } from "lucide-react";
 import { api } from "../lib/api";
 import { useLang } from "../context/LangContext";
 import { Badge, Card, ErrorState, PageHeader, SkeletonBlock } from "../components/UI";
+import { downloadCsvRows } from "../utils/csv";
 
 interface ReportsSummary {
   report_types: string[];
@@ -49,19 +50,7 @@ export const ReportsPage: React.FC = () => {
   };
 
   const downloadCsv = () => {
-    if (generatedRows.length === 0) return;
-    const headers = Object.keys(generatedRows[0]);
-    const csv = [
-      headers.join(","),
-      ...generatedRows.map((r) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(",")),
-    ].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `nidaan_${reportType.toLowerCase().replace(/\s+/g, "_")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsvRows(`nidaan_${reportType.toLowerCase().replace(/\s+/g, "_")}.csv`, generatedRows);
   };
 
   if (loading) return <SkeletonBlock rows={5} />;

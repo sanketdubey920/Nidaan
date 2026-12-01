@@ -161,13 +161,13 @@ export const GeographicPage: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-500">
-                    <th className="py-2 pr-3">Ward</th>
-                    <th className="py-2 pr-3">District</th>
-                    <th className="py-2 pr-3">Department</th>
-                    <th className="py-2 pr-3">Service</th>
-                    <th className="py-2 pr-3">Cluster Complaints</th>
-                    <th className="py-2 pr-3">Boomerangs</th>
-                    <th className="py-2">Priority Score</th>
+                    <th scope="col" className="py-2 pr-3">Ward</th>
+                    <th scope="col" className="py-2 pr-3">District</th>
+                    <th scope="col" className="py-2 pr-3">Department</th>
+                    <th scope="col" className="py-2 pr-3">Service</th>
+                    <th scope="col" className="py-2 pr-3">Cluster Complaints</th>
+                    <th scope="col" className="py-2 pr-3">Boomerangs</th>
+                    <th scope="col" className="py-2">Priority Score</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">

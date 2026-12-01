@@ -29,26 +29,8 @@
       <label for="in-text">Complaint Text (Hindi / English / Hinglish)</label>
       <textarea id="in-text" name="text" rows="3" required minlength="5" maxlength="2000" placeholder="e.g. Main water pipeline phati hai, pani nahi aa raha"></textarea>
     </div>
-    <button type="button" class="btn btn-primary" onclick="checkIntake()">{{ t.submit_btn }}</button>
+    <button id="intake-check-btn" type="button" class="btn btn-primary">{{ t.submit_btn }}</button>
   </form>
   <div id="intake-result" class="notice" style="margin-top:1rem;" aria-live="polite"></div>
 </section>
-
-<script>
-async function checkIntake() {
-  const payload = {
-    ward: document.getElementById("in-ward").value,
-    service_category: document.getElementById("in-service").value,
-    text: document.getElementById("in-text").value.trim()
-  };
-  const out = document.getElementById("intake-result");
-  const resp = await fetch("/api/intake/check", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(payload)
-  });
-  const data = await resp.json();
-  out.textContent = resp.ok ? `${data.message} (similarity=${data.similarity ?? 0})` : (data.detail || "Validation error");
-}
-</script>
 {% endblock %}

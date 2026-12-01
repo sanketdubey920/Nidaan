@@ -2,10 +2,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import App from "../App";
 import { api } from "../lib/api";
+import { buildCsvContent, sanitizeCsvCell } from "../utils/csv";
+import { extractApiError } from "../utils/errors";
 
 describe("NIDAAN Multi-Portal Frontend", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     document.documentElement.classList.remove("dark");
     vi.restoreAllMocks();
   });
@@ -19,6 +22,10 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     expect(screen.getByText("01. PII Redaction First")).toBeInTheDocument();
     expect(screen.getByText("About Us — NIDAAN Platform")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /submit feedback/i })).toBeInTheDocument();
+
+    // Verify WCAG landmarks and skip link
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+    expect(screen.getByText(/skip to main content/i)).toHaveAttribute("href", "#main-content");
 
     // Verify full bilingual switch to Hindi and persistence
     fireEvent.click(screen.getByRole("button", { name: /हिन्दी \/ english/i }));
@@ -73,6 +80,8 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     window.history.pushState({}, "", "/login");
     render(<App />);
     expect(screen.getByText("NIDAAN Access Management Gateway")).toBeInTheDocument();
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
+    expect(screen.getByText(/skip to main content/i)).toHaveAttribute("href", "#main-content");
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 
     await waitFor(() => {
@@ -107,12 +116,41 @@ describe("NIDAAN Multi-Portal Frontend", () => {
       if (url === "/auth/me") {
         return { data: officialUser };
       }
+      if (url === "/official/boomerang-risk") {
+        return {
+          data: {
+            total_active_assessed: 1,
+            high_or_critical_count: 1,
+            items: [
+              {
+                issue_id: "CASE-0002",
+                title: "Recurring pipe leakage in Ward 4",
+                district: "Bhopal",
+                boomerang_risk_score: 78.5,
+                risk_tier: "Critical",
+                risk_factors: ["Root cause unverified"],
+                recommended_preclosure_check: "Require field photo + citizen callback before closing.",
+              },
+            ],
+          },
+        };
+      }
       return {
         data: {
-          kpis: {},
-          issue_cases: [],
-          alerts: [],
-          interventions: [],
+          department: "Public Health Engineering",
+          kpis: {
+            department_complaints: 100,
+            active_issue_cases: 5,
+            repeat_complaints: 12,
+            high_priority_issues: 2,
+            pending_root_cause_reviews: 1,
+            pending_interventions: 1,
+          },
+          priority_issues: [],
+          root_cause_recommendations: [],
+          pending_actions: [],
+          trends: [],
+          critical_notifications: [],
         },
       };
     });
@@ -123,5 +161,55 @@ describe("NIDAAN Multi-Portal Frontend", () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe("/official");
     });
+    expect(await screen.findByText("Pre-Closure Boomerang Risk Guard")).toBeInTheDocument();
+    expect(screen.getByText(/CASE-0002/)).toBeInTheDocument();
+    expect(screen.getByText(/Critical \(78\.5\)/)).toBeInTheDocument();
+  });
+
+  it("redirects unknown routes to public Home page cleanly", () => {
+    window.history.pushState({}, "", "/non-existent-route-xyz");
+    render(<App />);
+    expect(window.location.pathname).toBe("/");
+    expect(screen.getByText("About Us — NIDAAN Platform")).toBeInTheDocument();
+  });
+
+  it("supports sessionStorage sessions and renders RBAC permissions on Analyst Settings", async () => {
+    const analystUser = {
+      id: 3,
+      username: "analyst@nidaan.demo",
+      email: "analyst@nidaan.demo",
+      full_name: "K. Sharma",
+      role: "Analyst",
+      permissions: ["analytics:read", "complaints:upload"],
+    };
+    sessionStorage.setItem("nidaan_token", "session-jwt-123");
+    sessionStorage.setItem("nidaan_user", JSON.stringify(analystUser));
+    vi.spyOn(api, "get").mockResolvedValue({ data: analystUser });
+
+    window.history.pushState({}, "", "/analyst/settings");
+    render(<App />);
+
+    expect(await screen.findByText("Settings & Role Permissions")).toBeInTheDocument();
+    expect(screen.getByText("complaints:upload")).toBeInTheDocument();
+    expect(screen.getByLabelText("Current Password")).toBeInTheDocument();
+  });
+
+  it("neutralizes CSV formula prefixes and extracts structured API errors", () => {
+    expect(sanitizeCsvCell("=CMD()")).toBe("'=CMD()");
+    expect(sanitizeCsvCell("+SUM(A1)")).toBe("'+SUM(A1)");
+    expect(sanitizeCsvCell("-10")).toBe("'-10");
+    expect(sanitizeCsvCell("@IMPORT")).toBe("'@IMPORT");
+    expect(sanitizeCsvCell("Bhopal Water Supply")).toBe("Bhopal Water Supply");
+
+    const csv = buildCsvContent([
+      { ward: 'Ward "1"', formula: "=HYPERLINK(\"http://x\")" },
+    ]);
+    expect(csv).toContain('"Ward ""1"""');
+    expect(csv).toContain('"\'=HYPERLINK(""http://x"")"');
+
+    expect(extractApiError({ response: { data: { detail: "Forbidden scope" } } }, "Fallback")).toBe(
+      "Forbidden scope"
+    );
+    expect(extractApiError(new Error("boom"), "Fallback")).toBe("Fallback");
   });
 });

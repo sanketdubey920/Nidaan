@@ -6,6 +6,7 @@ All algorithmic thresholds, weights, and security defaults live here.
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
@@ -25,11 +26,24 @@ RUNTIME_INTERVENTIONS_PATH: Path = DATA_DIR / "runtime_interventions.jsonl"
 
 RANDOM_SEED: int = 42
 
-# Security & API
-HMAC_SECRET: str = os.getenv(
-    "NIDAAN_HMAC_SECRET", "nidaan-dev-demo-secret-key-do-not-use-in-prod"
-)
+# Security & API (ephemeral cryptographic fallback when env secrets are unset)
+_EPHEMERAL_HMAC_SECRET = secrets.token_urlsafe(32)
+_EPHEMERAL_JWT_SECRET = secrets.token_urlsafe(32)
+HMAC_SECRET: str = os.getenv("NIDAAN_HMAC_SECRET", _EPHEMERAL_HMAC_SECRET)
+JWT_SECRET: str = os.getenv("NIDAAN_JWT_SECRET", _EPHEMERAL_JWT_SECRET)
+JWT_ALGORITHM: str = "HS256"
+JWT_ISSUER: str = "nidaan-api"
+JWT_AUDIENCE: str = "nidaan-portal"
+JWT_EXPIRE_MINUTES: int = int(os.getenv("NIDAAN_JWT_EXPIRE_MINUTES", "480"))
 ENV_NAME: str = os.getenv("NIDAAN_ENV", "development")
+ALLOWED_HOSTS: list[str] = [
+    host.strip()
+    for host in os.getenv(
+        "NIDAAN_ALLOWED_HOSTS",
+        "127.0.0.1,localhost,testserver",
+    ).split(",")
+    if host.strip()
+]
 ALLOWED_ORIGINS: list[str] = [
     origin.strip()
     for origin in os.getenv(
@@ -39,7 +53,26 @@ ALLOWED_ORIGINS: list[str] = [
     if origin.strip()
 ]
 RATE_LIMIT_PER_MIN: int = int(os.getenv("NIDAAN_RATE_LIMIT_PER_MIN", "60"))
+MAX_JSON_BODY_BYTES: int = 1 * 1024 * 1024
+MAX_UPLOAD_ZIP_UNCOMPRESSED_BYTES: int = 20 * 1024 * 1024
+MAX_UPLOAD_ZIP_MEMBERS: int = 256
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+
+
+def validate_production_secrets() -> None:
+    """Fail fast in production if explicit strong environment secrets are missing."""
+    if ENV_NAME.lower() == "production":
+        env_jwt = os.getenv("NIDAAN_JWT_SECRET", "")
+        if not env_jwt or env_jwt == _EPHEMERAL_JWT_SECRET or len(JWT_SECRET) < 32:
+            raise RuntimeError(
+                "NIDAAN_JWT_SECRET must be set to a strong 32+ char secret in production."
+            )
+        env_hmac = os.getenv("NIDAAN_HMAC_SECRET", "")
+        if not env_hmac or env_hmac == _EPHEMERAL_HMAC_SECRET or len(HMAC_SECRET) < 32:
+            raise RuntimeError(
+                "NIDAAN_HMAC_SECRET must be set to a strong 32+ char secret in production."
+            )
+
 
 # Validation bounds
 MAX_TEXT_LENGTH: int = 2000

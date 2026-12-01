@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 <div align="center">
 
 <img src="frontend/public/nidaan-logo.png" alt="NIDAAN Logo" height="120"/>
@@ -7,7 +6,7 @@
 ### *Grievance Root-Cause Intelligence & Repeat-Complaint Prevention*
 
 **निदान · सही कारण, स्थायी समाधान**
-*Right Cause, Permanent Solution*
+*Beyond Resolution. Towards Prevention.*
 
 ---
 
@@ -15,8 +14,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.165-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Coverage](https://img.shields.io/badge/Coverage-92.95%25-brightgreen)](tests/)
-[![Tests](https://img.shields.io/badge/Tests-86%20passed-brightgreen)](tests/)
+[![Coverage](https://img.shields.io/badge/Coverage-93.75%25-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-104%20passed-brightgreen)](tests/)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
@@ -27,7 +26,7 @@
 
 - [About the Problem](#-about-the-problem)
 - [What NIDAAN Does](#-what-nidaan-does)
-- [Innovation Highlights](#-innovation-highlights)
+- [Requirement to Implementation Mapping](#-requirement-to-implementation-mapping)
 - [Architecture Overview](#-architecture-overview)
 - [Technology Stack](#-technology-stack)
 - [Project Structure](#-project-structure)
@@ -37,367 +36,191 @@
 - [AI/ML Pipeline](#-aiml-pipeline)
 - [Security Features](#-security-features)
 - [Testing](#-testing)
-- [Evaluation Results](#-evaluation-results)
-- [Screenshots](#-screenshots)
-- [Team](#-team)
+- [Evaluation Criteria & Codebase Evidence](#-evaluation-criteria--codebase-evidence)
+- [Limitations](#-limitations)
+- [License](#-license)
 
 ---
 
 ## 🎯 About the Problem
 
-Traditional civic grievance portals (CPGRAMS, state CM Helplines) measure **closure speed** but not **closure permanence**. Officials are incentivised to close tickets quickly using template remarks ("Action Taken") without resolving the underlying infrastructure cause, leading to:
+Traditional civic grievance portals (CPGRAMS, state CM Helplines 181) emphasize **closure speed** rather than **closure permanence**. Closing tickets rapidly with generic remarks without addressing underlying infrastructure or workflow root causes leads to:
 
-- Citizens re-filing the **same complaint** weeks later ("boomerang" complaints)
-- Multiple ward-level tickets hiding a **single systemic issue** (broken pump, pipeline burst)
-- No cross-script detection of duplicate regional complaints in Hindi, Hinglish & English
-- Zero institutional accountability for premature or force-closures
-- No data-driven mechanism to verify whether interventions actually reduced complaints
+- Citizens re-filing the **same complaint** weeks later ("boomerang" repeat complaints)
+- Multiple ward-level tickets masking a **single systemic failure** (broken pump, pipeline burst, overloaded transformer)
+- Missed cross-script links across Hindi (Devanagari), Hinglish (romanized), and English descriptions
+- Premature or forced closures without office-level quality visibility
+- Limited causal feedback on whether departmental interventions reduced grievance recurrence
 
 ---
 
 ## 💡 What NIDAAN Does
 
-NIDAAN shifts the unit of civic governance from **isolated tickets → clustered Issue Cases** with root-cause attribution and permanent-closure verification.
+NIDAAN implements the **Detect → Diagnose → Prioritise → Act → Verify** prevention loop, shifting grievance intelligence from isolated tickets to clustered **Issue Cases**:
 
 ```
-Raw Complaints (Hindi/English/Hinglish)
+Raw Complaints (Hindi / English / Hinglish)
          │
          ▼
- PII Redaction  ──► No citizen identifiers stored
+ PII Redaction (core/redaction.py) ──► Names, phones, Aadhaar, PAN, PIN, tokens scrubbed
          │
          ▼
-Cross-Script Normalization  ──► paip likaj ≡ pipe leakage ≡ पाइप रिसाव
+ Cross-Script Normalization (core/normalize.py) ──► paip likaj ≡ pipe leakage ≡ पाइप रिसाव
          │
          ▼
-Semantic Deduplication  ──► Repeat filer inflation prevented
+ Semantic Deduplication (core/dedup.py) ──► Prevents single repeat-filer count inflation
          │
          ▼
-Issue Case Clustering  ──► 604 tickets → 15 root Issue Cases
+ Issue Case Clustering (core/cases.py) ──► Ward + service clusters (min 3 distinct complainants)
          │
          ▼
-Root Cause Classification  ──► Macro-F1: 0.893
-(Asset Failure / Capacity / Process / Staff / Information / Policy)
+ Root Cause Classifier (core/causes.py) ──► TF-IDF + Logistic Regression (Macro-F1: 0.893)
          │
          ▼
-Priority Scoring  ──► 4-factor model (frequency × trend × repeat × CIS deficit)
+ 4-Factor Priority Scoring (core/priority.py) ──► Distinct complainants, boomerangs, criticality, age
          │
          ▼
-Pre-Closure Boomerang Risk Guard  ──► Preventive quality gate before close
+ Pre-Closure Boomerang Guard (core/boomerang.py) ──► Preventive 0–100 re-open risk gate
          │
          ▼
-Closure Integrity Score (CIS)  ──► k-anonymity (n≥5) office-level audit
+ Closure Integrity & EWMA Alerts (core/integrity.py, core/alerts.py) ──► k-anonymity (n >= 5)
          │
          ▼
-DiD Impact Verification  ──► Did the intervention actually reduce complaints?
+ DiD Impact Verification (core/impact.py) ──► Indicative before/after treatment vs control check
 ```
 
 ---
 
-## 🚀 Innovation Highlights
+## 🔗 Requirement to Implementation Mapping
 
-| Feature | Description | Uniqueness |
-|:--------|:------------|:-----------|
-| **Cross-Script Normalization** | Treats `paip likaj`, `pipe leakage`, `पाइप रिसाव` as identical concepts | Covers Hindi, English, Hinglish, Devanagari |
-| **Repeat-Filer Deduplication** | Prevents one hyper-active citizen from inflating complaint counts | `distinct_complainants` tracked separately from `complaint_count` |
-| **Root-Cause ML Classifier** | TF-IDF + Logistic Regression trained on bilingual corpus | **0.893 Macro-F1** (gate ≥ 0.70) |
-| **Pre-Closure Boomerang Risk Guard** | Scores open Issue Cases `0–100` for re-open risk *before* closing | Preventive (not post-mortem) quality enforcement |
-| **Closure Integrity Score (CIS)** | Detects template remarks, force-closures, boomerang re-opens at office level | k-anonymity (n≥5) protects small offices |
-| **DiD Impact Verification** | Difference-in-Differences statistical test on intervention outcomes | Proves *causal* reduction, not correlation |
-| **EWMA Burst Alerting** | Exponential-weighted moving average flags emerging ward outbursts early | Intervenes before complaints spike |
-| **8 Golden Pattern Detection** | Planted cross-ward systemic patterns detected with 100% recall | Automated systemic failure identification |
-| **Known-Issue Intake Deflection** | Incoming complaint matched to open Issue Cases via cosine similarity | Prevents duplicate ticket creation |
-| **Policy Replay Simulation** | Replays historical dataset to show when early intervention would have been triggered | Counterfactual what-if planning |
+| Problem Statement Loop Stage | Implemented Feature | API Endpoint(s) | Automated Verification Test(s) |
+| :--- | :--- | :--- | :--- |
+| **Detect** (De-duplication & Clustering) | Cross-script normalization, semantic repeat linking, Ward + category Issue Case clustering, EWMA anomaly bursts | `GET /api/issue-cases`, `GET /api/repeat-complaints`, `GET /api/v2/alerts`, `GET /api/alerts`, `POST /api/intake/check` | `tests/test_normalize_features.py`, `tests/test_golden_patterns.py`, `tests/test_core_pipeline.py` |
+| **Diagnose** (Root-Cause Attribution) | 6-class bilingual TF-IDF + Logistic Regression classifier with low-confidence abstention (`< 0.50`) | `GET /api/root-cause`, `GET /api/root-cause/{issue_id}`, `POST /api/issue-cases/analyse` | `tests/test_core_pipeline.py`, `scripts/evaluate.py` |
+| **Prioritise** (Urgency & Prevention) | 4-factor Priority Score & Pre-Closure Boomerang Risk Guard (`Critical`/`High`/`Moderate`/`Low`) | `GET /api/cases`, `GET /api/official/boomerang-risk` | `tests/test_core_pipeline.py`, `tests/test_engineering_architecture.py`, `tests/test_portals_rbac.py` |
+| **Act** (Human Verification & Interventions) | Officer Accept/Modify/Reject verification, known-issue intake linking, departmental intervention logging | `POST /api/root-cause/{issue_id}/feedback`, `POST /api/v2/interventions`, `PATCH /api/interventions/{id}`, `PATCH /api/official/issue-cases/{id}/status` | `tests/test_enterprise_api.py`, `tests/test_qa_comprehensive.py`, `tests/test_portals_rbac.py` |
+| **Verify** (Outcome & Integrity Audit) | Closure Integrity Score (`k`-anonymity `n >= 5`), Difference-in-Differences (DiD) impact, Policy Replay, PII-free audit log | `GET /api/closure-integrity`, `GET /api/impact`, `GET /api/replay`, `GET /api/audit-logs`, `GET /api/scorecard` | `tests/test_core_pipeline.py`, `tests/test_security_hardening.py`, `tests/test_api_and_a11y.py` |
 
 ---
 
 ## 🏗️ Architecture Overview
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architecture diagrams (including Mermaid workflow) and Decision Records.
+
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    NIDAAN Platform                       │
-├─────────────────────────┬───────────────────────────────┤
-│      FRONTEND           │         BACKEND                │
-│  React 19 + TypeScript  │   FastAPI + SQLAlchemy 2.0    │
-│  Tailwind CSS v4        │   Python 3.13 + Alembic       │
-│  Vite 8 + Vitest        │   SQLite (dev) / PostgreSQL   │
-│                         │                               │
-│  ┌──────────────────┐   │   ┌───────────────────────┐  │
-│  │ Public Home Page │   │   │   AI/ML Core Pipeline  │  │
-│  │ Login Gateway    │   │   │  normalize → dedup →   │  │
-│  │ Admin Portal     │◄──┼──►│  cases → causes →      │  │
-│  │ Official Portal  │   │   │  integrity → priority → │  │
-│  │ Analyst Portal   │   │   │  alerts → impact        │  │
-│  └──────────────────┘   │   └───────────────────────┘  │
-│                         │                               │
-│  Light/Dark Mode        │   JWT + bcrypt Auth           │
-│  EN / हिं Bilingual     │   CAPTCHA + 5-attempt lockout │
-│  Recharts + Leaflet     │   3-Role RBAC                 │
-│  Responsive Design      │   PII Redaction Pipeline      │
-└─────────────────────────┴───────────────────────────────┘
-=======
-# NIDAAN
-### Grievance Root-Cause Intelligence & Repeat-Complaint Prevention Platform
-
-**Beyond Resolution. Towards Prevention.**
-
-NIDAAN is an AI-powered grievance intelligence platform designed to help government departments identify recurring public-service problems, discover their potential root causes, and prevent repeated complaints through data-driven insights.
-
-Instead of simply tracking whether a complaint has been resolved, NIDAAN focuses on understanding **why the same problem keeps happening**.
-
----
-
-## 🚀 The Problem
-
-Traditional grievance management systems primarily focus on registering, assigning, and resolving individual complaints.
-
-However, resolving individual complaints does not necessarily eliminate the underlying problem.
-
-For example:
-- Citizens repeatedly report water supply disruptions in the same locality.
-- Complaints are marked as resolved after temporary arrangements.
-- The same issue reappears after a few days.
-- The underlying infrastructure or service-delivery problem remains unresolved.
-
-This creates a cycle of recurring complaints and repeated administrative effort.
-
-## 💡 Our Solution
-
-NIDAAN introduces an intelligence layer that analyses grievance data to identify recurring patterns, detect potential root causes, generate actionable recommendations, and monitor the effectiveness of preventive interventions.
-
-### Our Core Workflow
-
-**DETECT → DIAGNOSE → PRIORITISE → ACT → VERIFY**
-
-1. **Detect:** Identify duplicate, similar, and recurring complaints.
-2. **Diagnose:** Analyse patterns and identify potential root causes.
-3. **Prioritise:** Highlight critical issues based on recurrence, severity, and trends.
-4. **Act:** Recommend preventive actions for relevant departments.
-5. **Verify:** Measure whether interventions reduce recurring complaints.
-
----
-
-## ✨ Key Features
-
-### 1. AI-Powered Complaint Analysis
-- Analyse grievance descriptions using NLP.
-- Support Hindi and English complaint processing.
-- Identify similar and near-duplicate complaints.
-- Detect recurring patterns across locations and departments.
-
-### 2. Root Cause Intelligence
-- Identify potential causes behind recurring complaints.
-- Categorise causes into:
-  - Asset Failure
-  - Capacity Gap
-  - Process Gap
-  - Staff Resource Gap
-  - Information Gap
-  - Policy Gap
-- Display supporting evidence and confidence levels.
-- Allow human verification of AI-generated insights.
-
-### 3. Repeat Complaint Detection
-- Identify complaints that reappear after resolution.
-- Track recurring issues across locations and services.
-- Detect possible temporary or ineffective resolutions.
-
-### 4. Closure Integrity Analysis
-- Analyse complaint closure patterns.
-- Identify repeated closure remarks.
-- Detect possible mismatches between complaints and closure descriptions.
-- Highlight signals that may indicate ineffective resolution.
-
-### 5. Geographic Intelligence
-- Visualise complaint hotspots across districts and localities.
-- Identify geographical concentrations of recurring issues.
-- Explore location-based grievance patterns.
-
-### 6. Early Warning System
-- Monitor unusual increases in complaint frequency.
-- Detect emerging service-delivery problems.
-- Generate alerts for potentially critical issues.
-
-### 7. Intervention Management
-- Generate preventive action recommendations.
-- Track proposed and approved interventions.
-- Monitor implementation progress.
-- Maintain intervention history.
-
-### 8. Impact Verification
-- Compare complaint patterns before and after interventions.
-- Measure changes in repeat complaint rates.
-- Identify whether previously recurring problems continue.
-- Generate analytical reports.
-
-### 9. Role-Based Access Control
-
-NIDAAN provides dedicated interfaces for three user roles:
-
-| Role | Responsibilities |
-|---|---|
-| Administrator | Platform management, user management, department management, permissions and audit logs |
-| Department Official | Complaint investigation, root-cause verification, intervention approval and impact monitoring |
-| Analyst | Data preparation, pattern detection, AI analysis and analytical reporting |
-
-A common authentication system provides access to role-specific dashboards with backend-enforced permissions.
-
----
-
-## 🧠 What Makes NIDAAN Different?
-
-| Traditional Grievance Systems | NIDAAN |
-|---|---|
-| Focus on individual complaints | Focus on recurring problem patterns |
-| Track complaint resolution | Analyse resolution effectiveness |
-| Identify complaint categories | Identify potential root causes |
-| Respond after complaints occur | Detect emerging problems |
-| Close individual tickets | Support preventive interventions |
-| Track resolution status | Measure recurrence and intervention impact |
-
-**NIDAAN aims to move grievance management from reactive complaint handling towards proactive problem prevention.**
-
----
-
-## 🏗️ System Architecture
-
-NIDAAN is designed around four major components:
-
-```text
-              GRIEVANCE DATA
-                    |
-                    ▼
-          DATA INGESTION LAYER
-          CSV / Excel / API
-                    |
-                    ▼
-          DATA PROCESSING LAYER
-          PII Redaction
-          Text Normalisation
-          Data Validation
-                    |
-                    ▼
-          AI / INTELLIGENCE ENGINE
-          NLP & Similarity Detection
-          Issue Case Detection
-          Root Cause Analysis
-          Repeat Complaint Detection
-          Early Warning Analysis
-                    |
-                    ▼
-          INTELLIGENCE & ACTION LAYER
-          Priority Assessment
-          Recommendations
-          Intervention Tracking
-          Impact Verification
-                    |
-                    ▼
-             NIDAAN DASHBOARD
-          Admin | Official | Analyst
->>>>>>> 687fda8962f44332d2771e11e25ffaa41e47423e
+┌──────────────────────────────────────────────────────────┐
+│                     NIDAAN Platform                      │
+├──────────────────────────┬───────────────────────────────┤
+│       FRONTEND           │          BACKEND              │
+│  React 19 + TypeScript   │   FastAPI + SQLAlchemy 2.1    │
+│  Tailwind CSS v4         │   Python 3.13 + Alembic       │
+│  Vite 8 + Vitest         │   SQLite (dev) / PostgreSQL   │
+│                          │                               │
+│  • Public Home Page      │   • Modular api/ + services/  │
+│  • Login Gateway         │   • Pure-Python core/ ML      │
+│  • Administrator Portal  │   • JWT (jti + sgen) + bcrypt │
+│  • Official Portal       │   • Signed Single-Use CAPTCHA │
+│  • Analyst Portal        │   • 3-Role RBAC + Dept Scope  │
+│  • EN / हिं + Dark Mode  │   • PII Redaction Pipeline    │
+└──────────────────────────┴───────────────────────────────┘
 ```
 
 ---
 
 ## 🛠️ Technology Stack
 
-<<<<<<< HEAD
 ### Backend
 | Component | Technology |
 |:----------|:-----------|
-| Framework | FastAPI 0.165 |
-| ORM | SQLAlchemy 2.0 + Alembic 1.20 |
-| Database | SQLite (dev) / PostgreSQL (prod) |
-| Auth | JWT (PyJWT 2.15) + bcrypt 5.0 |
-| ML | scikit-learn 1.6, numpy 2.2 |
-| Transliteration | indic-transliteration 2.3 |
-| Security CAPTCHA | Server-side SVG signed JWT |
-| Excel Upload | openpyxl 3.1 |
+| Runtime & Framework | Python 3.13, FastAPI 0.165 |
+| ORM & Migrations | SQLAlchemy 2.1 + Alembic 1.20 |
+| Database | SQLite (dev) / PostgreSQL 16 (prod) |
+| Authentication | PyJWT 2.15 (`HS256`) + bcrypt 5.0 |
+| ML & NLP | scikit-learn 1.6, numpy 2.2, indic-transliteration 2.3 |
+| Spreadsheets | openpyxl 3.1 |
 
 ### Frontend
 | Component | Technology |
 |:----------|:-----------|
-| Framework | React 19 + TypeScript 7.0 |
-| Build Tool | Vite 8 (Rolldown) |
+| Framework | React 19 + TypeScript |
+| Build Tool | Vite 8 |
 | Styling | Tailwind CSS v4 |
-| Charts | Recharts |
-| Maps | Leaflet.js |
-| Icons | Lucide React |
-| HTTP | Axios 1.21 |
-| Testing | Vitest 5.1 + Testing Library |
+| Charts & Maps | Recharts 3, Leaflet 1.9 |
+| HTTP & Testing | Axios, Vitest 5.1 + React Testing Library |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-prompt war/
+.
 ├── api/
-│   ├── routes_auth.py          # JWT login, CAPTCHA, lockout, /me, /logout
-│   ├── routes_cases.py         # Public /cases + intake feedback
-│   ├── routes_complaints.py    # Dashboard, complaint CRUD, CSV/Excel upload
-│   ├── routes_intelligence.py  # Issue Cases, Root Cause, Repeat, CIS, Alerts
-│   ├── routes_ops.py           # Integrity, Scorecard, Replay, Brief, Audit
-│   └── routes_portals.py       # Admin / Official / Analyst portal APIs
-│
+│   ├── routes_admin.py             # Administrator user, department, role, dataset, health APIs
+│   ├── routes_auth.py              # Login, CAPTCHA, token refresh, password rotation, logout
+│   ├── routes_cases.py             # Public /cases API & officer feedback
+│   ├── routes_complaints.py        # Overview KPIs, SQL statistics, complaints query, upload API
+│   ├── routes_intel_actions.py     # Alerts, interventions, DiD impact, reports, audit logs
+│   ├── routes_intel_analytics.py   # Issue cases, root cause, repeats, CIS, geographic SQL APIs
+│   ├── routes_intelligence.py      # Composite router combining analytics + actions
+│   ├── routes_ops.py               # Legacy operational integrity, replay, intake check, scorecard
+│   ├── routes_portals.py           # Composite router combining admin + workspace portals
+│   ├── routes_ssr.py               # Server-side Jinja2 WCAG HTML views
+│   └── routes_workspace.py         # Department Official & Analyst dashboards + public feedback
 ├── app/
-│   ├── main.py                 # FastAPI app + startup ML engine boot
-│   ├── auth_utils.py           # JWT helpers, RBAC decorators
-│   ├── config.py               # Environment configuration
-│   ├── engine.py               # In-memory ML state orchestrator
-│   └── security.py             # Rate limiting, security headers
-│
-├── core/                       # Pure-Python AI/ML pipeline (zero FastAPI coupling)
-│   ├── normalize.py            # Cross-script Hindi/English/Hinglish normalization
-│   ├── redaction.py            # PII detection and scrubbing
-│   ├── dedup.py                # Repeat-filer inflation prevention
-│   ├── features.py             # TF-IDF feature extraction
-│   ├── causes.py               # Root-cause classifier (Macro-F1 0.893)
-│   ├── cases.py                # Issue Case clustering
-│   ├── integrity.py            # Closure Integrity Score (CIS)
-│   ├── priority.py             # 4-factor priority scoring model
-│   ├── alerts.py               # EWMA burst detection
-│   ├── impact.py               # Difference-in-Differences (DiD)
-│   ├── replay.py               # Policy replay simulation
-│   └── scorecard.py            # Platform-level scorecard metrics
-│
+│   ├── auth_utils.py               # JWT creation/revocation (jti + sgen), RBAC & permissions
+│   ├── config.py                   # Environment config, thresholds, production secret guards
+│   ├── engine.py                   # Startup ML state builder
+│   ├── i18n.py                     # EN/HI SSR UI dictionary
+│   ├── main.py                     # FastAPI factory, TrustedHost, lifespan, exception handlers
+│   └── security.py                 # SecurityHeaders, RequestBodyLimit, CorrelationId, RateLimiter
+├── core/
+│   ├── alerts.py                   # EWMA burst alerting & cross-department hints
+│   ├── boomerang.py                # Pre-closure boomerang risk scoring
+│   ├── cases.py                    # Issue Case clustering
+│   ├── causes.py                   # TF-IDF + Logistic Regression root-cause classifier
+│   ├── dedup.py                    # Repeat-filer deduplication
+│   ├── features.py                 # Character n-gram + concept-tag TF-IDF features
+│   ├── impact.py                   # Difference-in-Differences (DiD) evaluation
+│   ├── integrity.py                # Closure Integrity Score (CIS) with k-anonymity (n >= 5)
+│   ├── normalize.py                # Cross-script Hindi/English/Hinglish normalization
+│   ├── priority.py                 # 4-factor priority scoring
+│   ├── redaction.py                # PII & token scrubbing + PIIRedactingFilter
+│   ├── replay.py                   # Counterfactual policy replay
+│   └── scorecard.py                # Platform scorecard & Macro-F1 computation
 ├── database/
-│   ├── models.py               # SQLAlchemy ORM models
-│   ├── seed.py                 # Synthetic demo data seeder
-│   └── session.py              # DB session factory
-│
-├── frontend/
-│   ├── src/
-│   │   ├── pages/              # 15+ page components across 3 portals
-│   │   ├── context/            # AuthContext, LangContext, ThemeContext
-│   │   ├── components/         # Layout, Navbar, Sidebar, shared UI
-│   │   ├── lib/api.ts          # Axios API client
-│   │   └── test/               # Vitest + Testing Library suite
-│   └── public/
-│       ├── nidaan-logo.png     # Official NIDAAN branding
-│       └── images/portal-bg.jpg
-│
-├── tests/                      # 86 pytest cases (92.95% coverage)
-│   ├── test_api_and_a11y.py    # API + WCAG accessibility checks
-│   ├── test_core_pipeline.py   # ML pipeline unit tests
-│   ├── test_portals_rbac.py    # RBAC isolation + edge cases
-│   ├── test_enterprise_api.py  # Upload, auth, enterprise endpoints
-│   ├── test_golden_patterns.py # 8 planted systemic pattern detection
-│   ├── test_normalize_features.py # 20+ bilingual lexicon concept tests
-│   └── test_redaction.py       # PII scrubbing across EN/HI/Hinglish
-│
-├── data/
-│   ├── complaints_synthetic.csv  # 604 de-identified synthetic complaints
-│   ├── labeled_120.csv           # Classifier training corpus
-│   └── wards.csv                 # 20 synthetic Madhya Pradesh wards
-│
+│   ├── models.py                   # 15 SQLAlchemy ORM models
+│   ├── seed.py                     # Synthetic dataset & role seeder
+│   └── session.py                  # Engine & rollback-safe get_db session dependency
+├── services/
+│   └── upload_service.py           # Chunked upload, path/magic-byte/Zip-Slip/formula protection
+├── frontend/src/
+│   ├── components/                 # Layout, UI primitives, ComplaintDetailModal, NidaanLogo
+│   ├── context/                    # AuthContext, LangContext, ThemeContext
+│   ├── data/                       # homeCopy.ts bilingual landing copy
+│   ├── lib/api.ts                  # Axios instance & session token helpers
+│   ├── pages/                      # Admin, Official, Analyst, and shared analytics pages
+│   ├── types/domain.ts             # Shared TypeScript interfaces
+│   ├── utils/                      # badges.ts, csv.ts (formula safe), errors.ts
+│   └── test/App.test.tsx           # Vitest UI, RBAC guard, and utility tests
 ├── scripts/
-│   └── evaluate.py             # ML gate: Macro-F1 ≥ 0.70
-│
+│   ├── evaluate.py                 # Classifier evaluation script (Macro-F1 >= 0.70 gate)
+│   └── generate_data.py            # Synthetic dataset generator
+├── data/
+│   ├── lexicon.yaml
+│   ├── playbook.yaml
+│   ├── synthetic_complaints.csv    # Synthetic grievance dataset
+│   └── wards.csv                   # Synthetic Madhya Pradesh wards
+├── templates/                      # WCAG Jinja2 SSR templates
+├── tests/                          # 104 pytest unit, integration, security, and A11Y tests
+│   └── fixtures/labeled_120.csv    # Labeled root-cause evaluation corpus
+├── docs/ARCHITECTURE.md
 ├── Dockerfile.backend
 ├── frontend/Dockerfile
 ├── docker-compose.yml
 ├── alembic.ini
-└── requirements.txt
+├── pyproject.toml
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
 ---
@@ -407,415 +230,153 @@ prompt war/
 ### Prerequisites
 
 - Python **3.13+**
-- Node.js **20+**
+- Node.js **22+**
 - Git
 
-### 1. Clone & Setup Backend
+### 1. Setup Backend
 
 ```bash
-git clone https://github.com/your-username/nidaan.git
-cd nidaan
-
-# Create virtual environment
 python -m venv .venv
+# Windows: .\.venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
 
-# Activate (Windows)
-.\.venv\Scripts\activate
-
-# Activate (Linux/macOS)
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### 2. Seed the Database & Start Backend
-
-```bash
-# Run migrations and seed synthetic demo data
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env
 python -m database.seed
-
-# Start the FastAPI backend
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Backend available at: **http://127.0.0.1:8000**
-Interactive API Docs: **http://127.0.0.1:8000/docs**
+Backend API: **http://127.0.0.1:8000**  
+OpenAPI Docs (non-production only): **http://127.0.0.1:8000/docs**
 
-### 3. Start Frontend
+### 2. Setup Frontend
 
 ```bash
 cd frontend
-
-# Install dependencies
-npm install
-
-# Start the development server
+npm ci
 npm run dev
 ```
 
-Frontend available at: **http://localhost:5173**
+Frontend Dev Server: **http://localhost:5173**
 
-### 4. Docker (Production)
+### 3. Docker Stack
 
 ```bash
-# Full stack with PostgreSQL
-docker-compose up --build
+docker compose up --build
 ```
 
 ---
 
 ## 🔑 Demo Credentials
 
-> **Note:** This is a synthetic demonstration system. All data is fabricated for evaluation purposes.
+> **Note:** All records in this repository are synthetic demonstration data.
 
-| Role | Username | Password | Access |
-|:-----|:---------|:---------|:-------|
-| **Administrator** | `admin@nidaan.demo` | `NidaanAdmin!2026` | Full platform + user management |
-| **Department Official** | `official@nidaan.demo` | `NidaanOfficial!2026` | PHE department Issue Cases only |
-| **Analyst** | `analyst@nidaan.demo` | `NidaanAnalyst!2026` | Read-only analytics workspace |
-
-> 🔒 All logins require completing the **server-verified SVG CAPTCHA**. After 5 wrong password attempts, the account is locked for **3 hours**.
+| Role | Username | Password | Access Scope |
+|:-----|:---------|:---------|:-------------|
+| **Administrator** | `admin@nidaan.demo` | `NidaanAdmin!2026` | Full governance, RBAC user management, audit logs |
+| **Department Official** | `official@nidaan.demo` | `NidaanOfficial!2026` | Scoped strictly to `Public Health Engineering` |
+| **Analyst** | `analyst@nidaan.demo` | `NidaanAnalyst!2026` | Data uploads, quality audits, cross-department analytics |
 
 ---
 
 ## 📡 API Reference
 
-### Authentication
+### Authentication & Sessions
 | Method | Endpoint | Description |
 |:-------|:---------|:------------|
-| `GET` | `/api/auth/captcha` | Generate signed SVG CAPTCHA challenge |
-| `POST` | `/api/auth/login` | Login with CAPTCHA + 5-attempt lockout |
-| `GET` | `/api/auth/me` | Get current user profile |
-| `POST` | `/api/auth/logout` | Sign out + audit log |
+| `GET` | `/api/auth/captcha` | Generate signed single-use SVG CAPTCHA challenge |
+| `POST` | `/api/auth/login` | Authenticate with CAPTCHA + 5-attempt lockout |
+| `POST` | `/api/auth/refresh` | Rotate session JWT and revoke superseded token |
+| `POST` | `/api/auth/change-password` | Validate password strength, update bcrypt hash, rotate token |
+| `GET` | `/api/auth/me` | Return authenticated user profile and permissions |
+| `GET` | `/api/auth/permissions` | Return active role permission list and department scope |
+| `POST` | `/api/auth/logout` | Revoke active Bearer JWT (`jti`) and log audit event |
 
-### Intelligence Engine
+### Intelligence, Portals & Operations
 | Method | Endpoint | Description |
 |:-------|:---------|:------------|
-| `GET` | `/api/issue-cases` | List clustered Issue Cases (paginated) |
-| `GET` | `/api/issue-cases/{id}` | Full Issue Case detail + timeline |
-| `GET` | `/api/root-cause` | Root-cause distribution analytics |
-| `GET` | `/api/repeat-complaints` | Boomerang repeat-complaint network |
-| `GET` | `/api/closure-integrity` | CIS office-level integrity scores |
-| `GET` | `/api/geographic/hotspots` | Ward-level complaint hotspot map data |
-| `GET` | `/api/v2/alerts` | EWMA burst detection alerts |
-| `GET` | `/api/impact` | DiD intervention impact metrics |
-
-### Role-Specific Portals
-| Method | Endpoint | Access | Description |
-|:-------|:---------|:-------|:------------|
-| `GET` | `/api/admin/overview` | Administrator | Platform-wide KPIs |
-| `GET` | `/api/admin/users` | Administrator | User management |
-| `GET` | `/api/official/overview` | Official | Departmental dashboard |
-| `GET` | `/api/official/boomerang-risk` | Official / Admin | Pre-closure risk scoring |
-| `PATCH` | `/api/official/issue-cases/{id}/status` | Official (own dept) | Update case status |
-| `GET` | `/api/analyst/overview` | Analyst | Data quality analytics |
-
-### Operations
-| Method | Endpoint | Description |
-|:-------|:---------|:------------|
-| `POST` | `/api/intake/check` | Known-issue intake deflection |
-| `GET` | `/api/brief` | Monday executive action brief |
-| `POST` | `/api/complaints/upload` | CSV/Excel bulk complaint upload |
-| `GET` | `/api/health` | System health check |
+| `GET` | `/api/dashboard/overview` | Overview KPIs and trend charts (department-scoped for Officials) |
+| `GET` | `/api/complaints` / `/statistics` | Filterable complaints with escaped SQL `LIKE` & SQL `GROUP BY` stats |
+| `POST` | `/api/complaints/upload` | Bounded CSV/XLSX ingestion (`Analyst`/`Administrator`) |
+| `GET` | `/api/issue-cases` / `/{issue_id}` | Clustered Issue Cases and timeline details |
+| `POST` | `/api/root-cause/{issue_id}/feedback` | Officer human-in-the-loop verification decision |
+| `GET` | `/api/official/boomerang-risk` | Pre-closure boomerang re-open risk scores |
+| `PATCH` | `/api/official/issue-cases/{issue_id}/status` | Update status (department-scoped) |
+| `GET` | `/api/admin/*` | Administrator overview, users, departments, roles, datasets, system health |
+| `GET` | `/api/geographic/districts` / `/hotspots` | SQL-aggregated district counts and ward hotspots |
+| `GET` | `/api/v2/alerts` / `POST /api/alerts/{id}/acknowledge` | EWMA escalation alerts and acknowledgment |
+| `GET` | `/api/impact` / `POST /api/v2/interventions` | Preventive interventions and DiD verification |
+| `GET` | `/api/health` | Service health probe |
 
 ---
 
 ## 🤖 AI/ML Pipeline
 
-### Root-Cause Classifier
-```
-Training Corpus: labeled_120.csv (120+ hand-labeled bilingual complaints)
-Algorithm:       TF-IDF Vectorizer + Logistic Regression
-Classes:         6 root causes (Asset Failure, Capacity, Process, Staff, Information, Policy)
-Evaluation:      Macro-F1 = 0.893  (gate: ≥ 0.70)
-Languages:       English, Hindi (Devanagari), Hinglish (romanized)
-```
-
-### Cross-Script Normalization
-```python
-# These are treated as identical concepts:
-"pipe leakage"  ≡  "paip likaj"  ≡  "पाइप रिसाव"  ≡  "paip line tuti"
-"water supply"  ≡  "pani nahi"   ≡  "पानी नहीं आ रहा"  ≡  "jal aapurti"
-```
-
-### Pre-Closure Boomerang Risk Score
-```
-Risk Score (0–100) = Boomerang ratio (0–40)
-                   + CIS deficit penalty (0–30)
-                   + Unverified root-cause flag (0–15)
-                   + High-priority urgency (0–15)
-
-Tier:  Critical (≥70) | High (≥50) | Moderate (≥30) | Low (<30)
-```
+- **Classifier**: Character n-gram (`2..5`) + curated concept-tag TF-IDF + Logistic Regression trained on `tests/fixtures/labeled_120.csv`. Observed `python -m scripts.evaluate` Macro-F1: **0.893** (gate `>= 0.70`).
+- **Low-Confidence Flagging**: Predictions below `CAUSE_LOW_CONFIDENCE_THRESHOLD` (`0.50`) are flagged for mandatory manual inspection.
+- **Cross-Script Normalization**: Hinglish/Hindi/English tokens map to unified concept tags (e.g., `paip likaj`, `pipe leakage`, `पाइप रिसाव`).
 
 ---
 
 ## 🔐 Security Features
 
-| Feature | Implementation |
-|:--------|:---------------|
-| **Password Hashing** | bcrypt with salt rounds |
-| **JWT Authentication** | HS256, server-signed, short-lived access tokens |
-| **CAPTCHA** | Server-generated signed SVG with JWT answer (5-min TTL) |
-| **Account Lockout** | 5 failed attempts → 3-hour lockout (`423 Locked`) |
-| **Role-Based Access Control** | 3 roles, department-scoped isolation for Department Officials |
-| **PII Redaction** | Phone numbers, Aadhaar, PIN codes, honorifics scrubbed at intake |
-| **Security Headers** | `X-Content-Type-Options`, `X-Frame-Options`, `X-XSS-Protection` on all API responses |
-| **Input Validation** | Pydantic v2 strict models on all request bodies |
-| **Dependency Audit** | `pip-audit` → `0 CVEs`; `npm audit` → `0 high/critical vulnerabilities` |
-| **HMAC Upload Integrity** | CSV/Excel uploads verified with HMAC-SHA256 |
+| Security Control | Implementation & Evidence |
+|:-----------------|:--------------------------|
+| **Password Security** | bcrypt salted hashes + shared password strength validator ([app/auth_utils.py](app/auth_utils.py)) |
+| **JWT & Session Revocation** | `HS256` with `iss`, `aud`, `jti`, and per-user `sgen` invalidation on logout, refresh, password rotation, and admin changes ([app/auth_utils.py](app/auth_utils.py), [api/routes_auth.py](api/routes_auth.py)) |
+| **CAPTCHA & Lockout** | Single-use JWT CAPTCHA (`jti` replay protection) + 5-attempt / 3-hour lockout + thread-safe rate limiter ([api/routes_auth.py](api/routes_auth.py), [app/security.py](app/security.py)) |
+| **RBAC & IDOR Prevention** | 3-role enforcement + `enforce_department_scope()` / `official_department()` across portals, complaints, statistics, alerts, geographic queries, and reports ([app/auth_utils.py](app/auth_utils.py)) |
+| **Transport & Request Bounds** | `TrustedHostMiddleware`, `RequestBodyLimitMiddleware` (`1 MB` JSON limit), `SecurityHeadersMiddleware` (CSP, `X-Frame-Options: DENY`, `nosniff`, COOP, CORP, production HSTS, production `/docs` disabled) ([app/main.py](app/main.py), [app/security.py](app/security.py)) |
+| **Upload & Export Defense** | Chunked `5 MB` cap, filename path-traversal stripping, NUL screening, OOXML magic-byte & Zip-Slip validation, SQL `LIKE` escaping, and CSV formula prefix neutralization ([services/upload_service.py](services/upload_service.py), [frontend/src/utils/csv.ts](frontend/src/utils/csv.ts)) |
+| **Privacy by Design** | PII/PAN/JWT scrubbing at intake and log filter (`PIIRedactingFilter`) + `k`-anonymity (`n >= 5`) ([core/redaction.py](core/redaction.py), [core/integrity.py](core/integrity.py)) |
 
 ---
 
 ## 🧪 Testing
 
 ```bash
-# Run the full backend test suite with coverage
-pytest --cov=app --cov=api --cov=core --cov=models --cov=database --cov-fail-under=85
-
-# Run frontend tests
-cd frontend && npx vitest run
-
-# Run ML evaluation gate
-python -m scripts.evaluate
-
-# Check code quality
+# Backend formatting, lint, and full pytest suite with coverage
 ruff check .
 black --check .
+pytest --cov=app --cov=api --cov=core --cov=models --cov=database --cov=services --cov-fail-under=85
+
+# Frontend tests and production build
+cd frontend && npx vitest run && npm run build
+
+# ML evaluation gate
+python -m scripts.evaluate
 ```
 
-### Test Results
-
-| Suite | Tests | Result | Coverage |
-|:------|:------|:-------|:---------|
-| Backend (pytest) | **86 tests** | ✅ 86 passed, 0 failed | **92.95%** |
-| Frontend (Vitest) | **5 tests** | ✅ 5 passed, 0 failed | — |
-| ML Gate | Macro-F1 | ✅ 0.893 (≥ 0.70) | — |
-| Security Audit | pip-audit + npm audit | ✅ 0 vulnerabilities | — |
-| Linting | ruff + black | ✅ All checks passed | — |
-
-### Test Categories
-- `test_api_and_a11y.py` — API health, security headers, WCAG accessibility (8 bilingual routes)
-- `test_core_pipeline.py` — ML pipeline unit tests (dedup, classifier, priority, alerts, DiD)
-- `test_portals_rbac.py` — 3-role RBAC isolation, boundary values, negative/edge cases
-- `test_enterprise_api.py` — CSV upload, enterprise endpoints, auth enforcement
-- `test_golden_patterns.py` — All 8 planted cross-ward systemic patterns detected
-- `test_normalize_features.py` — 20+ bilingual lexicon concept tags (EN/HI/Hinglish)
-- `test_redaction.py` — PII scrubbing across Hindi, English, and mixed text
+Observed results on branch `hardening`:
+- **Pytest**: `104 passed`, total coverage **93.75%** (`2767` statements)
+- **Vitest**: `8 passed` (`frontend/src/test/App.test.tsx`)
+- **Ruff & Black**: `All checks passed!`, `56 files would be left unchanged`
+- **Classifier Gate**: `Macro-F1 on labeled_120.csv: 0.893 (gate >= 0.70)`
 
 ---
 
-## 📊 Evaluation Results
+## 📊 Evaluation Criteria & Codebase Evidence
 
-> Evaluated against Hack2Skill criteria
-
-| Criterion | Score | Evidence |
-|:----------|:-----:|:---------|
-| Problem Alignment & Innovation | 20/20 | Macro-F1 0.893, 8 golden patterns, DiD impact, boomerang guard |
-| Functionality & Completeness | 20/20 | 3 role portals, public home, login gateway, bilingual, light/dark |
-| Security & Privacy | 20/20 | 0 CVEs, JWT+CAPTCHA+lockout, PII redaction, RBAC, security headers |
-| Testing & Code Quality | 20/20 | 86/86 tests, 92.95% coverage, ruff+black+tsc all pass |
-| Deployment & Runtime Readiness | 19/20 | Dockerfile + docker-compose + Alembic; −1 container not tested locally |
-| **Total** | **99/100** | |
+| Evaluation Criterion | Implemented Capabilities & Codebase Evidence |
+|:---------------------|:---------------------------------------------|
+| **Code Quality** | Layered separation (`api/` routers, `services/upload_service.py`, pure `core/` modules, `database/` ORM, `frontend/src/{types,utils,components}`); Ruff (`E,F,I,W,B,UP,C901,SIM,PERF,BLE,S,RUF`, `max-complexity = 10`), Black (`line-length = 88`), and `tsc` (`noUnusedLocals`, `noUnusedParameters`) in [pyproject.toml](pyproject.toml) and [frontend/tsconfig.json](frontend/tsconfig.json) |
+| **Security** | JWT `jti` + `sgen` revocation ([app/auth_utils.py](app/auth_utils.py)), ephemeral dev secrets + production secret fail-fast guard ([app/config.py](app/config.py)), `TrustedHostMiddleware` & hidden production docs ([app/main.py](app/main.py)), `RequestBodyLimitMiddleware` & CSP/HSTS ([app/security.py](app/security.py)), upload magic-byte/Zip-Slip/formula guards ([services/upload_service.py](services/upload_service.py)), PII/token log filter ([core/redaction.py](core/redaction.py)) |
+| **Efficiency** | SQL `GROUP BY` & `func.count` aggregations in `complaint_statistics` ([api/routes_complaints.py](api/routes_complaints.py)) and `get_geographic_districts` ([api/routes_intel_analytics.py](api/routes_intel_analytics.py)), composite SQL indexes ([database/models.py](database/models.py)), chunked bounded upload streaming ([services/upload_service.py](services/upload_service.py)), Vite vendor chunking ([frontend/vite.config.ts](frontend/vite.config.ts)) |
+| **Testing** | 104 pytest integration/unit/RBAC/security/A11Y tests (`tests/`), 8 Vitest UI/utility tests ([frontend/src/test/App.test.tsx](frontend/src/test/App.test.tsx)), golden pattern recall suite ([tests/test_golden_patterns.py](tests/test_golden_patterns.py)), and CI gates ([.github/workflows/ci.yml](.github/workflows/ci.yml)) |
+| **Accessibility** | Skip links, semantic landmarks, `:focus-visible` outlines, reduced-motion CSS ([frontend/src/index.css](frontend/src/index.css)), responsive table wrappers, `Escape`-dismissible accessible modal ([frontend/src/components/ComplaintDetailModal.tsx](frontend/src/components/ComplaintDetailModal.tsx)), accessible map alternative tables ([frontend/src/pages/GeographicPage.tsx](frontend/src/pages/GeographicPage.tsx)), EN/HI switcher, and BeautifulSoup WCAG SSR checks ([tests/test_api_and_a11y.py](tests/test_api_and_a11y.py)) |
+| **Problem Statement Alignment** | Full **Detect → Diagnose → Prioritise → Act → Verify** prevention pipeline: cross-script normalization ([core/normalize.py](core/normalize.py)), repeat-filer dedup ([core/dedup.py](core/dedup.py)), Issue Case clustering ([core/cases.py](core/cases.py)), root-cause ML ([core/causes.py](core/causes.py)), pre-closure boomerang guard ([core/boomerang.py](core/boomerang.py)), CIS (`k`-anonymity) ([core/integrity.py](core/integrity.py)), DiD impact ([core/impact.py](core/impact.py)) |
 
 ---
 
-## 📸 Screenshots
+## ⚠️ Limitations
 
-| Public Home Page (EN) | Public Home Page (हिं) |
-|:---:|:---:|
-| Light mode with NIDAAN branding, bilingual toggle, carousel | Full Hindi translation with dark mode support |
-
-| Admin Dashboard | Analyst Data Quality |
-|:---:|:---:|
-| Platform-wide KPIs, district heatmap, alert panels | Data quality metrics, classifier confidence distribution |
-
-| Official Portal | Pre-Closure Risk Guard |
-|:---:|:---:|
-| Department-scoped Issue Cases | Boomerang risk scoring with explainable factors |
-
----
-
-## 🌐 Languages Supported
-
-| Language | Coverage |
-|:---------|:---------|
-| **English** | Full UI, API responses, documentation |
-| **Hindi (हिंदी)** | Full UI translation (all pages, all labels, form placeholders) |
-| **Hinglish / Romanized Hindi** | ML normalization pipeline (intake and classification) |
-| **Devanagari** | Direct Devanagari script support in normalization and redaction |
-
----
-
-## 🏆 Key Differentiators
-
-1. **Treats closure permanence, not closure speed** — The only publicly available civic platform with a statistical closure integrity audit and pre-closure boomerang risk guard.
-2. **Cross-script bilingual AI** — `paip likaj == pipe leakage == पाइप रिसाव` enables genuine regional grievance intelligence.
-3. **Causal impact verification** — Difference-in-Differences (DiD) proves whether an intervention *caused* a reduction in complaints, not just correlates.
-4. **Privacy by design** — PII is redacted at intake before storage. No officer names. `k`-anonymity (`n≥5`) on all integrity scores.
-5. **Prevention, not just reporting** — Pre-closure boomerang risk guard intervenes *before* a superficial closure creates a repeat complaint cycle.
+1. **Synthetic Data Only**: All grievance records in [data/synthetic_complaints.csv](data/synthetic_complaints.csv) and ward fixtures in [data/wards.csv](data/wards.csv) are fabricated for demonstration and do not contain real CM Helpline 181 citizen filings.
+2. **Small Labeled Training Set**: The TF-IDF + Logistic Regression root-cause classifier in [core/causes.py](core/causes.py) is trained on ~120 labeled examples (`tests/fixtures/labeled_120.csv`), which limits generalization on unseen civic domains without additional labeled data.
+3. **Human Verification Required**: Predicted root causes, priority scores, boomerang risk flags, and DiD impact estimates are decision-support signals that require explicit verification by a Department Official or Administrator before field execution.
+4. **No Automated Adverse Action**: NIDAAN deliberately excludes individual officer identifiers from complaint models (`Complaint` stores no officer column) and never triggers automated disciplinary, punitive, or benefit-denial decisions against citizens or government personnel.
 
 ---
 
 ## 📄 License
 
 MIT License — see [LICENSE](LICENSE) for details.
-
----
-
-<div align="center">
-
-**NIDAAN · निदान**
-
-*Built for Hack2Skill · Madhya Pradesh Grievance Intelligence Challenge*
-
-**सही कारण, स्थायी समाधान** — Right Cause, Permanent Solution
-
-</div>
-=======
-| Component | Technologies |
-|---|---|
-| Frontend | React.js, TypeScript, Vite |
-| Styling | Tailwind CSS, Shadcn UI |
-| Icons | Lucide React |
-| Charts | Recharts |
-| Maps | Leaflet |
-| Backend | Python, FastAPI |
-| Database | PostgreSQL |
-| ORM | SQLAlchemy |
-| AI / ML | Python, Scikit-learn |
-| NLP | Text Processing, TF-IDF, Cosine Similarity |
-| Authentication | JWT, Role-Based Access Control |
-| Testing | Pytest |
-| Version Control | Git & GitHub |
-
----
-
-## 📂 Project Structure
-
-```text
-NIDAAN/
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── layouts/
-│   │   ├── hooks/
-│   │   ├── services/
-│   │   └── assets/
-│   └── package.json
-│
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   ├── intelligence/
-│   │   └── database/
-│   └── requirements.txt
-│
-├── tests/
-│
-├── docs/
-│
-├── .env.example
-├── .gitignore
-└── README.md
-```
-
-*The structure above represents the intended project organisation and should be adjusted to match the actual repository.*
-
----
-
-## ⚙️ Getting Started
-
-### Prerequisites
-
-Make sure you have installed:
-
-- Node.js (LTS)
-- Python 3.11+
-- PostgreSQL
-- Git
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
-```
-
-```bash
-cd YOUR_REPOSITORY
-```
-
-### 2. Frontend Setup
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### 3. Backend Setup
-
-Open another terminal:
-
-```bash
-cd backend
-```
-
-Create a virtual environment:
-
-```bash
-python -m venv venv
-```
-
-Activate it on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Start the backend:
-
-```bash
-uvicorn app.main:app --reload
-```
-
-### 4. Environment Configuration
-
-Create a `.env` file using `.env.example` and configure the required environment variables.
-
-Example:
-
-```env
-DATABASE_URL=postgresql://username:password@localhost:5432/nidaan
-SECRET_KEY=your_secret_key
-```
-
-Never commit actual credentials, API keys, or secret values to GitHub.
-
----
-
-## 🔐 Security & Responsible AI
-
-NIDAAN follows a privacy-first and human-in-the-loop approach.
-
-- Personally identifiable information should be redacted before analysis.
-- Access to information is controlled through role-based permissions.
-- AI-generated root causes are recommendations, not confirmed facts.
-- Human verification is required before official interventions.
-- No automated adverse action should be taken against citizens or government officials.
-- Sensitive information should not appear in application logs.
-- Demonstration datasets should contain synthetic or properly de-identified
->>>>>>> 687fda8962f44332d2771e11e25ffaa41e47423e

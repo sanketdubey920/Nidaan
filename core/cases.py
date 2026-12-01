@@ -92,6 +92,65 @@ def _build_why_text(
     return base
 
 
+def _build_case_from_items(
+    case_seq: int,
+    district: str,
+    ward: str,
+    service: str,
+    items: list[ComplaintRecord],
+    sub_vecs: np.ndarray,
+    classifier: CauseClassifier,
+    now: datetime,
+) -> IssueCase | None:
+    """Build a single validated IssueCase or return None if thresholds aren't met."""
+    distinct_cnt = count_distinct_complainants(items)
+    if distinct_cnt < CASE_MIN_DISTINCT_COMPLAINANTS:
+        return None
+    first_seen = min(c.created_at for c in items)
+    last_seen = max(c.created_at for c in items)
+    span_days = (last_seen - first_seen).days
+    if span_days > CASE_MAX_SPAN_DAYS:
+        return None
+
+    boomerangs = _count_boomerangs_in_cluster(items, sub_vecs)
+    temp_cnt = sum(1 for c in items if c.action_type == ActionType.TEMPORARY_RELIEF)
+    root_cnt = sum(1 for c in items if c.action_type == ActionType.ROOT_REPAIR)
+    symptom_loop = temp_cnt >= SYMPTOM_LOOP_MIN_TEMP_RELIEF and root_cnt == 0
+    age_days = max(0.0, (now - first_seen).total_seconds() / 86400.0)
+    priority = compute_priority(distinct_cnt, boomerangs, service, age_days)
+
+    combined_text = " ".join(c.text for c in items)
+    tags = extract_concept_tags(combined_text)
+    cause = classifier.predict(combined_text, complaints=items)
+    dup_cnt = count_self_duplicates(items)
+    snippets = [redact_pii(c.text).redacted_text[:160] for c in items[:5]]
+
+    return IssueCase(
+        case_id=f"CASE-{case_seq:04d}",
+        district=district,
+        ward=ward,
+        department=items[0].department,
+        service_category=service,
+        concept_tags=tags,
+        complaint_count=len(items),
+        distinct_complainants=distinct_cnt,
+        duplicate_count=dup_cnt,
+        boomerang_count=boomerangs,
+        span_days=span_days,
+        age_days=round(age_days, 1),
+        symptom_loop=symptom_loop,
+        priority=priority,
+        cause=cause,
+        evidence_ids=[c.complaint_id for c in items[:10]],
+        evidence_snippets=snippets,
+        why_text=_build_why_text(
+            ward, service, distinct_cnt, dup_cnt, span_days, symptom_loop, tags
+        ),
+        first_seen=first_seen,
+        last_seen=last_seen,
+    )
+
+
 def build_issue_cases(
     complaints: list[ComplaintRecord],
     vectors: np.ndarray,
@@ -104,72 +163,24 @@ def build_issue_cases(
     now = reference_now or max(c.created_at for c in complaints)
     blocks = group_by_block(complaints)
     cases: list[IssueCase] = []
-    case_seq = 1
 
     for (district, ward, service), indices in sorted(blocks.items()):
         if len(indices) < CASE_MIN_DISTINCT_COMPLAINANTS:
             continue
         clusters = _cluster_block(indices, vectors, CASE_DISTANCE_THRESHOLD)
         for member_indices in clusters.values():
-            items = [complaints[i] for i in member_indices]
-            distinct_cnt = count_distinct_complainants(items)
-            if distinct_cnt < CASE_MIN_DISTINCT_COMPLAINANTS:
-                continue
-            first_seen = min(c.created_at for c in items)
-            last_seen = max(c.created_at for c in items)
-            span_days = (last_seen - first_seen).days
-            if span_days > CASE_MAX_SPAN_DAYS:
-                continue
-
-            sub_vecs = vectors[member_indices]
-            boomerangs = _count_boomerangs_in_cluster(items, sub_vecs)
-            temp_cnt = sum(
-                1 for c in items if c.action_type == ActionType.TEMPORARY_RELIEF
+            case = _build_case_from_items(
+                len(cases) + 1,
+                district,
+                ward,
+                service,
+                [complaints[i] for i in member_indices],
+                vectors[member_indices],
+                classifier,
+                now,
             )
-            root_cnt = sum(1 for c in items if c.action_type == ActionType.ROOT_REPAIR)
-            symptom_loop = temp_cnt >= SYMPTOM_LOOP_MIN_TEMP_RELIEF and root_cnt == 0
-            age_days = max(0.0, (now - first_seen).total_seconds() / 86400.0)
-            priority = compute_priority(distinct_cnt, boomerangs, service, age_days)
-
-            combined_text = " ".join(c.text for c in items)
-            tags = extract_concept_tags(combined_text)
-            cause = classifier.predict(combined_text, complaints=items)
-            dup_cnt = count_self_duplicates(items)
-
-            snippets = [redact_pii(c.text).redacted_text[:160] for c in items[:5]]
-            cases.append(
-                IssueCase(
-                    case_id=f"CASE-{case_seq:04d}",
-                    district=district,
-                    ward=ward,
-                    department=items[0].department,
-                    service_category=service,
-                    concept_tags=tags,
-                    complaint_count=len(items),
-                    distinct_complainants=distinct_cnt,
-                    duplicate_count=dup_cnt,
-                    boomerang_count=boomerangs,
-                    span_days=span_days,
-                    age_days=round(age_days, 1),
-                    symptom_loop=symptom_loop,
-                    priority=priority,
-                    cause=cause,
-                    evidence_ids=[c.complaint_id for c in items[:10]],
-                    evidence_snippets=snippets,
-                    why_text=_build_why_text(
-                        ward,
-                        service,
-                        distinct_cnt,
-                        dup_cnt,
-                        span_days,
-                        symptom_loop,
-                        tags,
-                    ),
-                    first_seen=first_seen,
-                    last_seen=last_seen,
-                )
-            )
-            case_seq += 1
+            if case is not None:
+                cases.append(case)
 
     cases.sort(key=lambda c: c.priority.total_score, reverse=True)
     return cases

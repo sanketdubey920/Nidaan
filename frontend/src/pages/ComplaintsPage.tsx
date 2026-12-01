@@ -1,42 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Search, Upload, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileSpreadsheet, Search, Upload } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LangContext";
+import { ComplaintDetailModal } from "../components/ComplaintDetailModal";
 import { Badge, Card, EmptyState, ErrorState, PageHeader, SkeletonBlock } from "../components/UI";
-
-interface ComplaintItem {
-  complaint_id: string;
-  department: string;
-  district: string;
-  category: string;
-  submission_date: string;
-  status: string;
-  closure_type: string;
-  location: string;
-  text: string;
-}
-
-interface ComplaintDetail {
-  complaint_id: string;
-  description: string;
-  category: string;
-  department: string;
-  district: string;
-  location: string;
-  submission_date: string;
-  resolution_date: string | null;
-  status: string;
-  closure_type: string;
-  closure_remarks: string;
-  related_complaints: Array<{
-    complaint_id: string;
-    submission_date: string;
-    status: string;
-    text: string;
-  }>;
-}
+import type { ComplaintDetail, ComplaintItem } from "../types/domain";
+import { closureBadgeVariant } from "../utils/badges";
 
 export const ComplaintsPage: React.FC = () => {
   const { hasRole } = useAuth();
@@ -134,6 +105,7 @@ export const ComplaintsPage: React.FC = () => {
               <input
                 type="file"
                 accept=".csv,.xlsx"
+                aria-label="Upload CSV or Excel complaint batch"
                 onChange={(e) => void handleUpload(e)}
                 className="sr-only"
               />
@@ -228,14 +200,14 @@ export const ComplaintsPage: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2.5 pr-3">Complaint ID</th>
-                  <th className="py-2.5 pr-3">Department</th>
-                  <th className="py-2.5 pr-3">District</th>
-                  <th className="py-2.5 pr-3">Category</th>
-                  <th className="py-2.5 pr-3">Submission Date</th>
-                  <th className="py-2.5 pr-3">Status</th>
-                  <th className="py-2.5 pr-3">Location</th>
-                  <th className="py-2.5">Actions</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Complaint ID", "शिकायत आईडी")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Department", "विभाग")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("District", "जिला")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Category", "श्रेणी")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Submission Date", "दर्ज तिथि")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Status", "स्थिति")}</th>
+                  <th scope="col" className="py-2.5 pr-3">{bi("Location", "स्थान")}</th>
+                  <th scope="col" className="py-2.5">{bi("Actions", "कार्रवाई")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -247,7 +219,7 @@ export const ComplaintsPage: React.FC = () => {
                     <td className="py-2.5 pr-3">{c.category}</td>
                     <td className="py-2.5 pr-3">{c.submission_date}</td>
                     <td className="py-2.5 pr-3">
-                      <Badge variant={c.closure_type === "FORCE_CLOSED" ? "red" : c.status === "OPEN" ? "amber" : "emerald"}>
+                      <Badge variant={closureBadgeVariant(c.closure_type, c.status)}>
                         {c.closure_type}
                       </Badge>
                     </td>
@@ -258,7 +230,7 @@ export const ComplaintsPage: React.FC = () => {
                         onClick={() => void openDetail(c.complaint_id)}
                         className="font-semibold text-emerald-700 hover:underline"
                       >
-                        Inspect
+                        {bi("Inspect", "जांचें")}
                       </button>
                     </td>
                   </tr>
@@ -269,7 +241,10 @@ export const ComplaintsPage: React.FC = () => {
 
           <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600">
             <span>
-              Showing page {page} of {totalPages} ({total} total records)
+              {bi(
+                `Showing page ${page} of ${totalPages} (${total} total records)`,
+                `पृष्ठ ${page} / ${totalPages} (कुल ${total} रिकॉर्ड)`
+              )}
             </span>
             <div className="flex gap-2">
               <button
@@ -278,7 +253,7 @@ export const ComplaintsPage: React.FC = () => {
                 onClick={() => setPage((p) => p - 1)}
                 className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 disabled:opacity-40"
               >
-                <ChevronLeft className="h-3.5 w-3.5" /> Prev
+                <ChevronLeft className="h-3.5 w-3.5" /> {bi("Prev", "पिछला")}
               </button>
               <button
                 type="button"
@@ -286,84 +261,14 @@ export const ComplaintsPage: React.FC = () => {
                 onClick={() => setPage((p) => p + 1)}
                 className="inline-flex items-center gap-1 rounded border border-slate-200 px-2.5 py-1 disabled:opacity-40"
               >
-                Next <ChevronRight className="h-3.5 w-3.5" />
+                {bi("Next", "अगला")} <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
         </Card>
       )}
 
-      {/* Detail Modal */}
-      {detail && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Complaint ${detail.complaint_id}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-        >
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">{detail.complaint_id}</h2>
-                <p className="text-xs text-slate-500">
-                  {detail.department} · {detail.district} ({detail.location})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDetail(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                aria-label="Close complaint details"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 space-y-3 text-sm">
-              <div>
-                <span className="text-xs font-semibold text-slate-500">Description (PII-Redacted)</span>
-                <p className="mt-1 rounded-lg bg-slate-50 p-3 text-slate-900">{detail.description}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="font-semibold text-slate-500">Category:</span> {detail.category}
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Status:</span> {detail.closure_type}
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Submitted:</span>{" "}
-                  {detail.submission_date.slice(0, 10)}
-                </div>
-                <div>
-                  <span className="font-semibold text-slate-500">Resolved:</span>{" "}
-                  {detail.resolution_date ? detail.resolution_date.slice(0, 10) : "Pending"}
-                </div>
-              </div>
-              {detail.closure_remarks && (
-                <div>
-                  <span className="text-xs font-semibold text-slate-500">Closure Remarks</span>
-                  <p className="mt-1 rounded-lg border border-slate-200 p-2.5 text-xs text-slate-700">
-                    {detail.closure_remarks}
-                  </p>
-                </div>
-              )}
-              <div>
-                <span className="text-xs font-semibold text-slate-500">
-                  Related Complaints in {detail.location} ({detail.category})
-                </span>
-                <ul className="mt-1.5 space-y-1.5">
-                  {detail.related_complaints.map((r) => (
-                    <li key={r.complaint_id} className="rounded border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-                      <strong>{r.complaint_id}</strong> ({r.submission_date}) — {r.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {detail && <ComplaintDetailModal detail={detail} onClose={() => setDetail(null)} />}
     </div>
   );
 };

@@ -12,8 +12,12 @@ import re
 
 from models.schemas import RedactionResult
 
+_JWT_TOKEN_RE = re.compile(
+    r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"
+)
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 _AADHAAR_RE = re.compile(r"(?<!\d)(?:\d{4}[\s\-]?\d{4}[\s\-]?\d{4})(?!\d)")
+_PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+91[\s\-]?|0)?[6-9]\d{9}(?!\d)")
 _ADDRESS_PIN_RE = re.compile(
     r"(?i)(?:house\s*(?:no\.?|number)?|flat\s*(?:no\.?)?|makan\s*(?:no\.?|n\.?)?|"
@@ -31,8 +35,10 @@ _HI_HONORIFIC_RE = re.compile(
 )
 
 _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
+    ("jwt_token", _JWT_TOKEN_RE, "[REDACTED_TOKEN]"),
     ("email", _EMAIL_RE, "[REDACTED_EMAIL]"),
     ("aadhaar_12_digit", _AADHAAR_RE, "[REDACTED_ID]"),
+    ("pan_id", _PAN_RE, "[REDACTED_ID]"),
     ("phone", _PHONE_RE, "[REDACTED_PHONE]"),
     ("address_pin", _ADDRESS_PIN_RE, "[REDACTED_ADDRESS]"),
     ("honorific_name_en", _EN_HONORIFIC_RE, "[REDACTED_NAME]"),

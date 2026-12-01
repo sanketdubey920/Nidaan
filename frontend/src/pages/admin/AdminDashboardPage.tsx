@@ -124,11 +124,11 @@ export const AdminDashboardPage: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">{bi("Actor", "उपयोगकर्ता")}</th>
-                <th className="py-2 pr-3">{bi("Module", "मॉड्यूल")}</th>
-                <th className="py-2 pr-3">{bi("Action", "कार्रवाई")}</th>
-                <th className="py-2 pr-3">{bi("Summary", "सारांश")}</th>
-                <th className="py-2">{bi("Time", "समय")}</th>
+                <th scope="col" className="py-2 pr-3">{bi("Actor", "उपयोगकर्ता")}</th>
+                <th scope="col" className="py-2 pr-3">{bi("Module", "मॉड्यूल")}</th>
+                <th scope="col" className="py-2 pr-3">{bi("Action", "कार्रवाई")}</th>
+                <th scope="col" className="py-2 pr-3">{bi("Summary", "सारांश")}</th>
+                <th scope="col" className="py-2">{bi("Time", "समय")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { useLang } from "../../context/LangContext";
-import { Card, PageHeader, SkeletonBlock } from "../../components/UI";
+import { Card, ErrorState, PageHeader, SkeletonBlock } from "../../components/UI";
 
 interface DataQuality {
   total_records: number;
@@ -15,11 +15,21 @@ interface DataQuality {
 export const AnalystDataQualityPage: React.FC = () => {
   const { bi } = useLang();
   const [data, setData] = useState<DataQuality | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    api
+      .get<DataQuality>("/analyst/data-quality")
+      .then((res) => setData(res.data))
+      .catch(() => setError(bi("Unable to load data quality diagnostics.", "डेटा गुणवत्ता जांच लोड करने में असमर्थ।")));
+  }, [bi]);
 
   useEffect(() => {
-    api.get<DataQuality>("/analyst/data-quality").then((res) => setData(res.data));
-  }, []);
+    load();
+  }, [load]);
 
+  if (error) return <ErrorState message={error} onRetry={load} />;
   if (!data) return <SkeletonBlock rows={4} />;
 
   return (
@@ -33,12 +43,12 @@ export const AnalystDataQualityPage: React.FC = () => {
       />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
-          { label: "Total Records", value: data.total_records },
-          { label: "Completeness Score", value: `${data.completeness_score}%` },
-          { label: "Exact Duplicate Filings", value: data.exact_duplicate_filings },
-          { label: "Missing Closure Remarks", value: data.missing_closure_remarks },
-          { label: "Missing Resolution Dates", value: data.missing_closed_at },
-          { label: "Invalid Schema Records", value: data.invalid_records },
+          { label: bi("Total Records", "कुल रिकॉर्ड"), value: data.total_records },
+          { label: bi("Completeness Score", "पूर्णता स्कोर"), value: `${data.completeness_score}%` },
+          { label: bi("Exact Duplicate Filings", "समान डुप्लिकेट शिकायतें"), value: data.exact_duplicate_filings },
+          { label: bi("Missing Closure Remarks", "अनुपस्थित निराकरण टिप्पणी"), value: data.missing_closure_remarks },
+          { label: bi("Missing Resolution Dates", "अनुपस्थित समाधान तिथि"), value: data.missing_closed_at },
+          { label: bi("Invalid Schema Records", "अमान्य स्कीमा रिकॉर्ड"), value: data.invalid_records },
         ].map((m) => (
           <Card key={m.label}>
             <div className="text-xs font-medium text-slate-500">{m.label}</div>

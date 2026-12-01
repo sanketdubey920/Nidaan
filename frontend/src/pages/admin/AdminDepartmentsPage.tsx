@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { useLang } from "../../context/LangContext";
 import { Card, ErrorState, PageHeader, SkeletonBlock } from "../../components/UI";
+import { extractApiError } from "../../utils/errors";
 
 interface DeptItem {
   id: number;
@@ -37,13 +38,14 @@ export const AdminDepartmentsPage: React.FC = () => {
 
   const addDept = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
       await api.post("/admin/departments", { name, code });
       setName("");
       setCode("");
       void load();
-    } catch {
-      setError("Unable to create department.");
+    } catch (err: unknown) {
+      setError(extractApiError(err, bi("Unable to create department.", "विभाग बनाने में असमर्थ।")));
     }
   };
 
@@ -61,6 +63,7 @@ export const AdminDepartmentsPage: React.FC = () => {
           <input
             type="text"
             required
+            aria-label="Department Name"
             placeholder="Department Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -69,6 +72,7 @@ export const AdminDepartmentsPage: React.FC = () => {
           <input
             type="text"
             required
+            aria-label="Department Code"
             placeholder="Code (e.g. PWD)"
             value={code}
             onChange={(e) => setCode(e.target.value)}
@@ -79,30 +83,32 @@ export const AdminDepartmentsPage: React.FC = () => {
           </button>
         </form>
       </Card>
-      {error && <ErrorState message={error} />}
+      {error && <ErrorState message={error} onRetry={() => void load()} />}
       {loading && <SkeletonBlock rows={4} />}
       {!loading && (
         <Card>
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 pr-3">Code</th>
-                <th className="py-2 pr-3">Department Name</th>
-                <th className="py-2 pr-3">Officials Assigned</th>
-                <th className="py-2">Complaints in Platform</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {items.map((d) => (
-                <tr key={d.id}>
-                  <td className="py-2 pr-3 font-bold">{d.code}</td>
-                  <td className="py-2 pr-3 font-medium">{d.name}</td>
-                  <td className="py-2 pr-3">{d.officials}</td>
-                  <td className="py-2">{d.complaints}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th scope="col" className="py-2 pr-3">{bi("Code", "कोड")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Department Name", "विभाग का नाम")}</th>
+                  <th scope="col" className="py-2 pr-3">{bi("Officials Assigned", "नियुक्त अधिकारी")}</th>
+                  <th scope="col" className="py-2">{bi("Complaints in Platform", "प्लेटफॉर्म में शिकायतें")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((d) => (
+                  <tr key={d.id}>
+                    <td className="py-2 pr-3 font-bold">{d.code}</td>
+                    <td className="py-2 pr-3 font-medium">{d.name}</td>
+                    <td className="py-2 pr-3">{d.officials}</td>
+                    <td className="py-2">{d.complaints}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </div>

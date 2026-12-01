@@ -150,9 +150,11 @@ def test_burst_alert_ignores_normal_noise_and_flags_spike() -> None:
     assert detect_burst_alerts(noise) == []
 
     spike = list(noise)
-    for d in (32, 33):
-        for k in range(6):
-            spike.append(_mk(f"SP{d}_{k}", d, ward="SYN-W15", chash=f"sp{d}_{k}"))
+    spike.extend(
+        _mk(f"SP{d}_{k}", d, ward="SYN-W15", chash=f"sp{d}_{k}")
+        for d in (32, 33)
+        for k in range(6)
+    )
     alerts = detect_burst_alerts(spike)
     assert any(a.ward == "SYN-W15" for a in alerts)
 

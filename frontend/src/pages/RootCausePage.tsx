@@ -3,6 +3,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useLang } from "../context/LangContext";
 import { Badge, Card, ErrorState, PageHeader, SkeletonBlock } from "../components/UI";
+import { extractApiError } from "../utils/errors";
 
 const CAUSE_OPTIONS = [
   "ASSET_FAILURE",
@@ -67,10 +68,7 @@ export const RootCausePage: React.FC = () => {
       setNotice(`Recorded '${decision}' verification for ${issueId}.`);
       void load();
     } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        "Unable to submit feedback.";
-      setNotice(msg);
+      setNotice(extractApiError(err, "Unable to submit feedback."));
     }
   };
 

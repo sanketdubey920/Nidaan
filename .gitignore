@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.env.production
 
 # Python & Virtual Environments
 .venv/
@@ -10,12 +11,15 @@ __pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
+.mypy_cache/
 .coverage
+.coverage.*
 htmlcov/
 dist/
 build/
 *.egg-info/
 .ruff_cache/
+*.log
 
 # Model Weights & Large Data
 *.pkl
@@ -37,6 +41,7 @@ data/runtime_interventions.jsonl
 # Frontend
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
 
 # OS & Editor
 .DS_Store
