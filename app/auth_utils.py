@@ -143,7 +143,7 @@ def validate_password_strength(password: str) -> None:
     has_digit = any(ch.isdigit() for ch in password)
     if len(password) < 8 or not (has_upper and has_lower and has_digit):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 "Password must be at least 8 characters and include uppercase, "
                 "lowercase, and numeric characters."

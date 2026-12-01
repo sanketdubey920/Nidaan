@@ -335,13 +335,14 @@ def login(
         )
 
     client_ip = request.client.host if request.client else "unknown"
-    account_key = (payload.username.strip().lower(), client_ip)
+    normalized_login = payload.username.strip()
+    account_key = (normalized_login.lower(), client_ip)
     _check_login_backoff(account_key)
 
     user = (
         db.query(User)
         .filter(
-            (User.username == payload.username) | (User.email == payload.username),
+            (User.username == normalized_login) | (User.email == normalized_login),
             User.is_active.is_(True),
         )
         .first()

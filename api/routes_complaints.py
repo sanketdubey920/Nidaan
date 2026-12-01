@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,7 @@ from database.models import (
     RootCausePrediction,
     User,
 )
+from database.query_utils import escape_like, resolve_sort_order
 from database.session import get_db
 from services.upload_service import (
     ingest_complaint_rows,
@@ -40,6 +41,13 @@ from services.upload_service import (
 router = APIRouter(prefix="/api", tags=["complaints"])
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 _upload_rate_limiter = PostRateLimiter()
+_COMPLAINT_SORT_COLUMNS = {
+    "created_at": Complaint.created_at,
+    "complaint_id": Complaint.complaint_id,
+    "department": Complaint.department,
+    "district": Complaint.district,
+    "status": Complaint.status,
+}
 
 
 def _parse_iso_date(value: str) -> datetime:
@@ -113,10 +121,10 @@ def _aggregate_overview_series(rows: list[Complaint], repeat_ids: set[str]) -> t
 
 @router.get("/dashboard/overview")
 def dashboard_overview(
-    department: str | None = None,
-    district: str | None = None,
-    category: str | None = None,
-    date_from: str | None = None,
+    department: str | None = Query(default=None, max_length=128),
+    district: str | None = Query(default=None, max_length=128),
+    category: str | None = Query(default=None, max_length=64),
+    date_from: str | None = Query(default=None, max_length=32),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -233,13 +241,15 @@ def dashboard_overview(
 
 @router.get("/complaints")
 def list_complaints(
-    q: str | None = None,
-    department: str | None = None,
-    district: str | None = None,
-    category: str | None = None,
-    status: str | None = None,
-    date_from: str | None = None,
-    page: int = Query(default=1, ge=1),
+    q: str | None = Query(default=None, max_length=128),
+    department: str | None = Query(default=None, max_length=128),
+    district: str | None = Query(default=None, max_length=128),
+    category: str | None = Query(default=None, max_length=64),
+    status: str | None = Query(default=None, max_length=64),
+    date_from: str | None = Query(default=None, max_length=32),
+    sort_by: str | None = Query(default=None, max_length=32),
+    sort_dir: str | None = Query(default="desc", max_length=8),
+    page: int = Query(default=1, ge=1, le=10000),
     page_size: int = Query(default=20, ge=1, le=100),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -259,11 +269,8 @@ def list_complaints(
         query = query.filter(Complaint.status == status)
     if date_from:
         query = query.filter(Complaint.created_at >= _parse_iso_date(date_from))
-    if q:
-        escaped = (
-            q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        )
-        like_q = f"%{escaped}%"
+    if q and q.strip():
+        like_q = escape_like(q)
         query = query.filter(
             (Complaint.complaint_id.ilike(like_q, escape="\\"))
             | (Complaint.text.ilike(like_q, escape="\\"))
@@ -271,9 +278,16 @@ def list_complaints(
             | (Complaint.district.ilike(like_q, escape="\\"))
         )
 
+    order_expr = resolve_sort_order(
+        sort_by,
+        sort_dir,
+        _COMPLAINT_SORT_COLUMNS,
+        default_key="created_at",
+        default_dir="desc",
+    )
     total = query.count()
     items = (
-        query.order_by(Complaint.created_at.desc())
+        query.order_by(order_expr)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -322,7 +336,7 @@ def complaint_statistics(
 
 @router.get("/complaints/{complaint_id}")
 def get_complaint_detail(
-    complaint_id: str,
+    complaint_id: str = Path(..., min_length=2, max_length=64),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:

@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth_utils import (
@@ -25,10 +24,21 @@ from database.models import (
     Role,
     User,
 )
+from database.query_utils import (
+    escape_like,
+    resolve_sort_order,
+    safe_commit_or_conflict,
+)
 from database.session import get_db
 
 router = APIRouter(tags=["admin"])
 _admin_rate_limiter = PostRateLimiter()
+_USER_SORT_COLUMNS = {
+    "id": User.id,
+    "username": User.username,
+    "full_name": User.full_name,
+    "created_at": User.created_at,
+}
 
 
 class AdminUserCreate(BaseModel):
@@ -39,7 +49,7 @@ class AdminUserCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=128)
     password: str = Field(..., min_length=8, max_length=72)
     role_name: str = Field(..., pattern="^(Administrator|Department Official|Analyst)$")
-    department: str | None = None
+    department: str | None = Field(default=None, max_length=128)
 
     @field_validator("password")
     @classmethod
@@ -50,11 +60,11 @@ class AdminUserCreate(BaseModel):
 class AdminUserPatch(BaseModel):
     """Payload to edit user role, department, status, or reset password."""
 
-    full_name: str | None = None
+    full_name: str | None = Field(default=None, min_length=2, max_length=128)
     role_name: str | None = Field(
         default=None, pattern="^(Administrator|Department Official|Analyst)$"
     )
-    department: str | None = None
+    department: str | None = Field(default=None, max_length=128)
     is_active: bool | None = None
     new_password: str | None = Field(default=None, min_length=8, max_length=72)
 
@@ -77,25 +87,29 @@ def admin_overview(
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Executive platform governance overview for Administrator."""
-    users = db.query(User).all()
+    total_users = db.query(User).count()
+    active_users = db.query(User).filter(User.is_active.is_(True)).count()
     depts = db.query(Department).all()
-    complaints = db.query(Complaint).all()
-    cases = db.query(IssueCaseModel).all()
+    total_complaints = db.query(Complaint).count()
+    active_cases = db.query(IssueCaseModel).count()
     uploads = db.query(DatasetUpload).order_by(DatasetUpload.id.desc()).all()
     audits = db.query(AuditLogModel).order_by(AuditLogModel.id.desc()).limit(10).all()
 
-    dept_stats: dict[str, int] = defaultdict(int)
-    for c in complaints:
-        dept_stats[c.department] += 1
+    dept_stats = {
+        str(dept_name): int(cnt)
+        for dept_name, cnt in db.query(Complaint.department, func.count(Complaint.id))
+        .group_by(Complaint.department)
+        .all()
+    }
 
     login_events = [a for a in audits if "LOGIN" in a.action]
     return {
         "kpis": {
-            "total_users": len(users),
-            "active_users": sum(1 for u in users if u.is_active),
+            "total_users": total_users,
+            "active_users": active_users,
             "registered_departments": len(depts),
-            "total_complaints": len(complaints),
-            "active_issue_cases": len(cases),
+            "total_complaints": total_complaints,
+            "active_issue_cases": active_cases,
             "system_status": "Healthy",
         },
         "department_overview": [
@@ -137,33 +151,41 @@ def admin_overview(
 
 @router.get("/admin/users")
 def admin_list_users(
-    q: str | None = None,
-    role: str | None = None,
+    q: str | None = Query(default=None, max_length=128),
+    role: str | None = Query(default=None, max_length=32),
+    sort_by: str | None = Query(default=None, max_length=32),
+    sort_dir: str | None = Query(default="asc", max_length=8),
     _admin: User = Depends(require_roles("Administrator")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
-    """List and filter platform users."""
-    users = db.query(User).order_by(User.id).all()
-    out: list[dict[str, object]] = []
-    for u in users:
-        rname = u.role.name if u.role else "Analyst"
-        if role and rname != role:
-            continue
-        if q and q.lower() not in f"{u.username} {u.full_name} {u.email}".lower():
-            continue
-        out.append(
-            {
-                "id": u.id,
-                "username": u.username,
-                "email": u.email,
-                "full_name": u.full_name,
-                "role": rname,
-                "department": u.department,
-                "is_active": u.is_active,
-                "created_at": u.created_at.isoformat(),
-            }
+    """List and filter platform users via parameterized ORM queries."""
+    query = db.query(User).outerjoin(Role, User.role_id == Role.id)
+    if role:
+        query = query.filter(Role.name == role)
+    if q and q.strip():
+        like_q = escape_like(q)
+        query = query.filter(
+            User.username.ilike(like_q, escape="\\")
+            | User.full_name.ilike(like_q, escape="\\")
+            | User.email.ilike(like_q, escape="\\")
         )
-    return out
+    order_expr = resolve_sort_order(
+        sort_by, sort_dir, _USER_SORT_COLUMNS, default_key="id", default_dir="asc"
+    )
+    users = query.order_by(order_expr).all()
+    return [
+        {
+            "id": u.id,
+            "username": u.username,
+            "email": u.email,
+            "full_name": u.full_name,
+            "role": u.role.name if u.role else "Analyst",
+            "department": u.department,
+            "is_active": u.is_active,
+            "created_at": u.created_at.isoformat(),
+        }
+        for u in users
+    ]
 
 
 @router.post("/admin/users")
@@ -204,7 +226,7 @@ def admin_create_user(
             changes_summary=f"Created user with role {payload.role_name}.",
         )
     )
-    db.commit()
+    safe_commit_or_conflict(db, "Username or email already exists.")
     db.refresh(user)
     return {"id": user.id, "username": user.username, "role": payload.role_name}
 
@@ -254,9 +276,9 @@ def _apply_user_patch_fields(user: User, payload: AdminUserPatch, db: Session) -
 
 @router.patch("/admin/users/{user_id}")
 def admin_patch_user(
-    user_id: int,
     payload: AdminUserPatch,
     request: Request,
+    user_id: int = Path(..., ge=1),
     admin: User = Depends(require_roles("Administrator")),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -278,7 +300,7 @@ def admin_patch_user(
             changes_summary=f"Active={user.is_active}, dept={user.department}.",
         )
     )
-    db.commit()
+    safe_commit_or_conflict(db, "Unable to update user due to uniqueness constraint.")
     return {"id": user.id, "username": user.username, "is_active": user.is_active}
 
 
@@ -287,17 +309,28 @@ def admin_list_departments(
     _admin: User = Depends(require_roles("Administrator")),
     db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
-    """List departments with complaint and official counts."""
+    """List departments with SQL-aggregated complaint and official counts."""
     depts = db.query(Department).order_by(Department.id).all()
-    complaints = db.query(Complaint).all()
-    users = db.query(User).all()
+    complaint_counts = {
+        str(d_name): int(cnt)
+        for d_name, cnt in db.query(Complaint.department, func.count(Complaint.id))
+        .group_by(Complaint.department)
+        .all()
+    }
+    official_counts = {
+        str(d_name): int(cnt)
+        for d_name, cnt in db.query(User.department, func.count(User.id))
+        .filter(User.department.is_not(None))
+        .group_by(User.department)
+        .all()
+    }
     return [
         {
             "id": d.id,
             "name": d.name,
             "code": d.code,
-            "complaints": sum(1 for c in complaints if c.department == d.name),
-            "officials": sum(1 for u in users if u.department == d.name),
+            "complaints": complaint_counts.get(d.name, 0),
+            "officials": official_counts.get(d.name, 0),
         }
         for d in depts
     ]
@@ -329,7 +362,7 @@ def admin_create_department(
             changes_summary=f"Registered department {dept.name}.",
         )
     )
-    db.commit()
+    safe_commit_or_conflict(db, "Department name or code already exists.")
     db.refresh(dept)
     return {"id": dept.id, "name": dept.name, "code": dept.code}
 

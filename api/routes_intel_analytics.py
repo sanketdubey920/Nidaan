@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -28,10 +28,17 @@ from database.models import (
     RootCausePrediction,
     User,
 )
+from database.query_utils import resolve_sort_order, safe_commit_or_conflict
 from database.session import get_db
 
 router = APIRouter(tags=["intelligence-analytics"])
 _analytics_rate_limiter = PostRateLimiter()
+_ISSUE_SORT_COLUMNS = {
+    "priority_score": IssueCaseModel.priority_score,
+    "created_at": IssueCaseModel.created_at,
+    "complaint_count": IssueCaseModel.complaint_count,
+    "status": IssueCaseModel.status,
+}
 
 
 class RootCauseFeedbackPayload(BaseModel):
@@ -44,8 +51,10 @@ class RootCauseFeedbackPayload(BaseModel):
 
 @router.get("/issue-cases")
 def list_issue_cases(
-    priority: str | None = None,
-    status: str | None = None,
+    priority: str | None = Query(default=None, max_length=32),
+    status: str | None = Query(default=None, max_length=64),
+    sort_by: str | None = Query(default=None, max_length=32),
+    sort_dir: str | None = Query(default="desc", max_length=8),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -58,7 +67,14 @@ def list_issue_cases(
         q = q.filter(IssueCaseModel.priority_label == priority)
     if status:
         q = q.filter(IssueCaseModel.status == status)
-    items = q.order_by(IssueCaseModel.priority_score.desc()).all()
+    order_expr = resolve_sort_order(
+        sort_by,
+        sort_dir,
+        _ISSUE_SORT_COLUMNS,
+        default_key="priority_score",
+        default_dir="desc",
+    )
+    items = q.order_by(order_expr).all()
     all_q = db.query(IssueCaseModel)
     if dept:
         all_q = all_q.filter(IssueCaseModel.department == dept)
@@ -96,7 +112,7 @@ def list_issue_cases(
 
 @router.get("/issue-cases/{issue_id}")
 def get_issue_case_detail(
-    issue_id: str,
+    issue_id: str = Path(..., min_length=2, max_length=64),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -183,7 +199,7 @@ def analyse_issue_cases(
             changes_summary=f"Verified {len(state.cases)} Issue Cases.",
         )
     )
-    db.commit()
+    safe_commit_or_conflict(db, "Unable to save root-cause feedback.")
     return {"cases_analysed": len(state.cases), "status": "completed"}
 
 
@@ -193,14 +209,21 @@ def list_root_causes(
     user: User | None = Depends(get_optional_user),
 ) -> list[dict[str, object]]:
     """List system root cause predictions and human verification status."""
-    preds = db.query(RootCausePrediction).all()
     cases_q = db.query(IssueCaseModel)
     dept = official_department(user)
     if dept:
         cases_q = cases_q.filter(IssueCaseModel.department == dept)
     cases = {c.issue_id: c for c in cases_q.all()}
     if dept:
-        preds = [p for p in preds if p.issue_id in cases]
+        preds = (
+            db.query(RootCausePrediction)
+            .filter(RootCausePrediction.issue_id.in_(list(cases.keys())))
+            .all()
+            if cases
+            else []
+        )
+    else:
+        preds = db.query(RootCausePrediction).all()
 
     fb_by_issue: dict[str, list[dict[str, str]]] = defaultdict(list)
     for fb in db.query(RootCauseFeedback).order_by(RootCauseFeedback.id.desc()).all():
@@ -245,7 +268,7 @@ def list_root_causes(
 
 @router.get("/root-cause/{issue_id}")
 def get_root_cause(
-    issue_id: str,
+    issue_id: str = Path(..., min_length=2, max_length=64),
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, object]:
@@ -261,9 +284,9 @@ def get_root_cause(
 
 @router.post("/root-cause/{issue_id}/feedback")
 def submit_root_cause_feedback(
-    issue_id: str,
     payload: RootCauseFeedbackPayload,
     request: Request,
+    issue_id: str = Path(..., min_length=2, max_length=64),
     user: User = Depends(require_roles("Administrator", "Department Official")),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -314,7 +337,7 @@ def submit_root_cause_feedback(
             ),
         )
     )
-    db.commit()
+    safe_commit_or_conflict(db, "Unable to save root-cause feedback.")
     return {
         "issue_id": issue_id,
         "verification_status": pred.verification_status,
@@ -375,7 +398,8 @@ def list_repeat_complaints(db: Session = Depends(get_db)) -> dict[str, object]:
 
 @router.get("/repeat-complaints/{complaint_id}")
 def get_repeat_for_complaint(
-    complaint_id: str, db: Session = Depends(get_db)
+    complaint_id: str = Path(..., min_length=2, max_length=64),
+    db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
     """Return repeat relationships for a specific complaint ID."""
     rels = (
@@ -440,7 +464,8 @@ def list_closure_integrity(db: Session = Depends(get_db)) -> dict[str, object]:
 
 @router.get("/closure-integrity/{unit_name}")
 def get_unit_closure_integrity(
-    unit_name: str, db: Session = Depends(get_db)
+    unit_name: str = Path(..., min_length=2, max_length=64),
+    db: Session = Depends(get_db),
 ) -> dict[str, object]:
     """Return Closure Integrity detail for a specific unit/ward."""
     rec = (
@@ -463,7 +488,7 @@ def get_unit_closure_integrity(
 
 @router.get("/geographic/districts")
 def get_geographic_districts(
-    department: str | None = None,
+    department: str | None = Query(default=None, max_length=128),
     user: User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, object]]:
