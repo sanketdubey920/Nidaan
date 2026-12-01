@@ -58,7 +58,14 @@ def compute_preclosure_boomerang_risk(
             }
         )
 
-    scored.sort(key=lambda x: float(x["boomerang_risk_score"]), reverse=True)
+    scored.sort(
+        key=lambda x: (
+            val
+            if isinstance((val := x.get("boomerang_risk_score")), int | float)
+            else 0.0
+        ),
+        reverse=True,
+    )
     return scored
 
 

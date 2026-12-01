@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.config import INTAKE_MATCH_COSINE_THRESHOLD
+from app.engine import EngineState
 from app.security import PostRateLimiter
 from core.replay import run_replay
 from models.schemas import (
@@ -22,16 +25,20 @@ router = APIRouter(prefix="/api", tags=["operations"])
 _rate_limiter = PostRateLimiter()
 
 
+def _engine(request: Request) -> EngineState:
+    return cast(EngineState, request.app.state.engine)
+
+
 @router.get("/integrity", response_model=list[IntegrityUnitScore])
 def get_integrity(request: Request) -> list[IntegrityUnitScore]:
     """Return office/process-level Closure Integrity Scores (k-anonymised)."""
-    return request.app.state.engine.integrity
+    return _engine(request).integrity
 
 
 @router.get("/alerts", response_model=dict[str, object])
 def get_alerts(request: Request) -> dict[str, object]:
     """Return EWMA burst alerts, cross-dept hints, and silent areas."""
-    state = request.app.state.engine
+    state = _engine(request)
     return {
         "burst_alerts": [a.model_dump(mode="json") for a in state.burst_alerts],
         "cross_dept_hints": [h.model_dump(mode="json") for h in state.cross_dept_hints],
@@ -42,20 +49,20 @@ def get_alerts(request: Request) -> dict[str, object]:
 @router.get("/escalations", response_model=list[EscalationCandidate])
 def get_escalations(request: Request) -> list[EscalationCandidate]:
     """Return Escalation Radar multi-ward policy-gap candidates."""
-    return request.app.state.engine.escalations
+    return _engine(request).escalations
 
 
 @router.get("/scorecard", response_model=ScorecardMetrics)
 def get_scorecard(request: Request) -> ScorecardMetrics:
     """Return live five-measure scorecard."""
-    return request.app.state.engine.get_scorecard()
+    return _engine(request).get_scorecard()
 
 
 @router.post("/interventions", response_model=ImpactResult)
 def create_intervention(payload: InterventionRequest, request: Request) -> ImpactResult:
     """Log a preventive intervention and compute its indicative DiD impact."""
     _rate_limiter.check(request)
-    state = request.app.state.engine
+    state = _engine(request)
     new_id = f"INT-{len(state.interventions) + 1:03d}"
     record = {
         "intervention_id": new_id,
@@ -80,7 +87,7 @@ def create_intervention(payload: InterventionRequest, request: Request) -> Impac
 @router.get("/interventions/{intervention_id}/impact", response_model=ImpactResult)
 def get_intervention_impact(intervention_id: str, request: Request) -> ImpactResult:
     """Retrieve DiD before/after impact for a logged intervention."""
-    impact = request.app.state.engine.get_impact(intervention_id)
+    impact = _engine(request).get_impact(intervention_id)
     if impact is None:
         raise HTTPException(
             status_code=404, detail=f"Intervention {intervention_id} not found."
@@ -94,7 +101,7 @@ def replay_week(
     week: int = Query(default=12, ge=1, le=26),
 ) -> dict[str, object]:
     """Re-run detection up to the chosen week and report lead time vs baseline."""
-    state = request.app.state.engine
+    state = _engine(request)
     return run_replay(state.complaints, week=week, classifier=state.classifier)
 
 
@@ -102,7 +109,7 @@ def replay_week(
 def intake_check(payload: IntakeCheckRequest, request: Request) -> IntakeCheckResponse:
     """Check incoming complaint against open Issue Cases (Known-Issue Linking)."""
     _rate_limiter.check(request)
-    state = request.app.state.engine
+    state = _engine(request)
     matched, case, sim = state.check_intake(
         payload.ward,
         payload.service_category,
@@ -136,7 +143,7 @@ def intake_check(payload: IntakeCheckRequest, request: Request) -> IntakeCheckRe
 @router.get("/brief")
 def monday_brief(request: Request) -> dict[str, object]:
     """Return one-page Monday Brief data (top 5 cases, alerts, escalations)."""
-    state = request.app.state.engine
+    state = _engine(request)
     return {
         "demo_data": True,
         "top_cases": [c.model_dump(mode="json") for c in state.cases[:5]],
@@ -151,4 +158,4 @@ def monday_brief(request: Request) -> dict[str, object]:
 @router.get("/audit", response_model=list[AuditEntry])
 def get_audit_log(request: Request) -> list[AuditEntry]:
     """Return append-only PII-free audit log."""
-    return request.app.state.engine.audit_log
+    return _engine(request).audit_log

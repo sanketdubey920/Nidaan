@@ -51,7 +51,7 @@ const RolePortalGuard: React.FC<{
   return <>{children}</>;
 };
 
-export function App() {
+function App() {
   return (
     <ThemeProvider>
       <LangProvider>

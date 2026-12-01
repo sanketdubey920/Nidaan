@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 import numpy as np
+from numpy.typing import NDArray
 from sklearn.cluster import AgglomerativeClustering
 
 from app.config import (
@@ -29,7 +30,7 @@ from models.schemas import ActionType, ClosureType, ComplaintRecord, IssueCase
 
 def _count_boomerangs_in_cluster(
     cluster_items: list[ComplaintRecord],
-    cluster_vecs: np.ndarray,
+    cluster_vecs: NDArray[np.float32],
 ) -> int:
     """Count resolved complaints followed by similar complaint within 30 days."""
     count = 0
@@ -50,7 +51,7 @@ def _count_boomerangs_in_cluster(
 
 def _cluster_block(
     indices: list[int],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     distance_threshold: float,
 ) -> dict[int, list[int]]:
     """Run average-linkage cosine agglomerative clustering on one block."""
@@ -98,7 +99,7 @@ def _build_case_from_items(
     ward: str,
     service: str,
     items: list[ComplaintRecord],
-    sub_vecs: np.ndarray,
+    sub_vecs: NDArray[np.float32],
     classifier: CauseClassifier,
     now: datetime,
 ) -> IssueCase | None:
@@ -153,7 +154,7 @@ def _build_case_from_items(
 
 def build_issue_cases(
     complaints: list[ComplaintRecord],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     classifier: CauseClassifier,
     reference_now: datetime | None = None,
 ) -> list[IssueCase]:

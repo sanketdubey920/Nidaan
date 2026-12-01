@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.config import NEAR_DUP_COSINE_THRESHOLD, NEAR_DUP_WINDOW_DAYS
 from models.schemas import ComplaintRecord
@@ -22,7 +23,7 @@ def group_by_block(
 
 def find_near_duplicates(
     complaints: list[ComplaintRecord],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     cosine_threshold: float = NEAR_DUP_COSINE_THRESHOLD,
     window_days: int = NEAR_DUP_WINDOW_DAYS,
 ) -> list[tuple[int, int, float]]:

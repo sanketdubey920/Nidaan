@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import csv
 import json
+import logging
+import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.config import (
     DATA_DIR,
@@ -45,6 +48,12 @@ from models.schemas import (
     ScorecardMetrics,
     SilentArea,
 )
+
+_engine_logger = logging.getLogger("nidaan.engine")
+
+
+class EngineLoadError(RuntimeError):
+    """Raised when the startup analytics/ML engine fails to initialize cleanly."""
 
 
 def _load_wards(path: Path = WARDS_PATH) -> list[dict[str, str | int]]:
@@ -104,12 +113,12 @@ def _load_complaints(
 
 @dataclass
 class EngineState:
-    """Cached startup analytics state with append-only feedback & audit logs."""
+    """Thread-safe startup analytics state with append-only feedback & audit logs."""
 
     complaints: list[ComplaintRecord]
     wards: list[dict[str, str | int]]
     backend: TfidfConceptBackend
-    vectors: np.ndarray
+    vectors: NDArray[np.float32]
     classifier: CauseClassifier
     cases: list[IssueCase]
     integrity: list[IntegrityUnitScore]
@@ -121,9 +130,12 @@ class EngineState:
     feedbacks: list[FeedbackEntry] = field(default_factory=list)
     audit_log: list[AuditEntry] = field(default_factory=list)
     lead_time_weeks: float = 0.0
+    _lock: threading.RLock = field(
+        default_factory=threading.RLock, init=False, repr=False
+    )
 
     def log_audit(self, event_type: str, entity_id: str, summary: str) -> AuditEntry:
-        """Append a PII-free audit entry."""
+        """Append a PII-free audit entry under thread lock."""
         clean_summary = redact_pii(summary).redacted_text
         entry = AuditEntry(
             timestamp=datetime.now(UTC).isoformat(),
@@ -131,59 +143,79 @@ class EngineState:
             entity_id=entity_id,
             summary=clean_summary,
         )
-        self.audit_log.append(entry)
+        with self._lock:
+            self.audit_log.append(entry)
         return entry
 
     def get_case(self, case_id: str) -> IssueCase | None:
         """Look up an Issue Case by ID."""
-        return next((c for c in self.cases if c.case_id == case_id), None)
+        with self._lock:
+            return next((c for c in self.cases if c.case_id == case_id), None)
 
     def get_impact(self, intervention_id: str) -> ImpactResult | None:
         """Compute DiD impact for a logged intervention."""
-        item = next(
-            (i for i in self.interventions if i["intervention_id"] == intervention_id),
-            None,
-        )
-        if item is None:
-            return None
-        return compute_intervention_impact(item, self.complaints)
+        with self._lock:
+            item = next(
+                (
+                    i
+                    for i in self.interventions
+                    if i["intervention_id"] == intervention_id
+                ),
+                None,
+            )
+            if item is None:
+                return None
+            return compute_intervention_impact(item, self.complaints)
 
     def get_scorecard(self) -> ScorecardMetrics:
         """Return live five-measure scorecard."""
-        return compute_scorecard(
-            self.complaints, self.feedbacks, self.classifier, self.lead_time_weeks
-        )
+        with self._lock:
+            return compute_scorecard(
+                self.complaints, self.feedbacks, self.classifier, self.lead_time_weeks
+            )
 
     def check_intake(
         self, ward: str, service_category: str, text: str, threshold: float
     ) -> tuple[bool, IssueCase | None, float]:
         """Check new complaint text against open Issue Cases in ward+service."""
         red = redact_pii(text).redacted_text
-        vec = self.backend.transform([red])[0]
-        best_case: IssueCase | None = None
-        best_sim = 0.0
-        for case in self.cases:
-            if case.ward != ward or case.service_category != service_category:
-                continue
-            case_text = " ".join(case.evidence_snippets)
-            c_vec = self.backend.transform([case_text])[0]
-            sim = cosine_similarity_pair(vec, c_vec)
-            if sim > best_sim:
-                best_sim = sim
-                best_case = case
-        matched = best_case is not None and best_sim >= threshold
-        return matched, best_case if matched else None, round(best_sim, 3)
+        with self._lock:
+            vec = self.backend.transform([red])[0]
+            best_case: IssueCase | None = None
+            best_sim = 0.0
+            for case in self.cases:
+                if case.ward != ward or case.service_category != service_category:
+                    continue
+                case_text = " ".join(case.evidence_snippets)
+                c_vec = self.backend.transform([case_text])[0]
+                sim = cosine_similarity_pair(vec, c_vec)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_case = case
+            matched = best_case is not None and best_sim >= threshold
+            return matched, best_case if matched else None, round(best_sim, 3)
 
 
 def build_engine_state() -> EngineState:
-    """Load data, run analytics pipeline once, and return cached EngineState."""
-    complaints, red_count = _load_complaints()
-    wards = _load_wards()
-    backend = TfidfConceptBackend()
-    vectors = backend.fit_transform([c.text for c in complaints])
-    classifier = CauseClassifier()
-    if LABELED_120_PATH.exists():
+    """Load data, fit ML pipeline thread-safely, or raise EngineLoadError on failure."""
+    try:
+        complaints, red_count = _load_complaints()
+        wards = _load_wards()
+        backend = TfidfConceptBackend()
+        vectors = backend.fit_transform([c.text for c in complaints])
+        classifier = CauseClassifier()
+        if not LABELED_120_PATH.exists():
+            raise FileNotFoundError(
+                f"Labeled classifier corpus not found at {LABELED_120_PATH}"
+            )
         classifier.fit_from_csv(LABELED_120_PATH)
+    except Exception as exc:
+        _engine_logger.exception(
+            "engine_initialization_failed err=%s", type(exc).__name__
+        )
+        raise EngineLoadError(
+            f"Failed to load NIDAAN ML engine state: {type(exc).__name__}"
+        ) from exc
 
     cases = build_issue_cases(complaints, vectors, classifier)
     integrity = compute_integrity_scores(complaints, vectors, backend)
@@ -199,7 +231,8 @@ def build_engine_state() -> EngineState:
         else []
     )
     replay_full = run_replay(complaints, week=26, classifier=classifier)
-    lead_weeks = float(replay_full.get("lead_time_weeks", 0.0))
+    raw_lead = replay_full.get("lead_time_weeks", 0.0)
+    lead_weeks = float(raw_lead) if isinstance(raw_lead, int | float | str) else 0.0
 
     state = EngineState(
         complaints=complaints,

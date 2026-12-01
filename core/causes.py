@@ -235,7 +235,10 @@ class CauseClassifier:
         low_conf = best_conf < CAUSE_LOW_CONFIDENCE_THRESHOLD
         pb = self.playbook.get(best_cause.value, {})
         action_str = str(pb.get("action_type", ActionType.ESCALATION.value))
-        checklist = [str(x) for x in pb.get("verify_checklist", [])]
+        raw_checklist = pb.get("verify_checklist", [])
+        checklist = (
+            [str(x) for x in raw_checklist] if isinstance(raw_checklist, list) else []
+        )
         rec_action = str(pb.get("recommended_action", "Verify root cause in field."))
         closure_tpl = pb.get("closure_explanation_template")
 

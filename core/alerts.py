@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.config import (
     BURST_CONSECUTIVE_DAYS,
@@ -132,7 +133,7 @@ def detect_escalations(complaints: list[ComplaintRecord]) -> list[EscalationCand
 
 
 def _best_lagged_correlation(
-    x_full: np.ndarray, y_full: np.ndarray, num_days: int
+    x_full: NDArray[np.float64], y_full: NDArray[np.float64], num_days: int
 ) -> tuple[float, int]:
     """Compute highest lagged Pearson correlation across allowed lag days."""
     best_r, best_lag = 0.0, 0
@@ -150,7 +151,7 @@ def _best_lagged_correlation(
 
 
 def _ward_cross_dept_hints(
-    ward: str, dept_map: dict[str, np.ndarray], num_days: int
+    ward: str, dept_map: dict[str, NDArray[np.float64]], num_days: int
 ) -> list[CrossDeptHint]:
     """Compute lagged correlation hints between departments in a single ward."""
     hints: list[CrossDeptHint] = []
@@ -191,7 +192,7 @@ def detect_cross_dept_hints(complaints: list[ComplaintRecord]) -> list[CrossDept
     if num_days < CROSS_DEPT_MIN_DAYS:
         return []
 
-    ward_dept: dict[str, dict[str, np.ndarray]] = defaultdict(dict)
+    ward_dept: dict[str, dict[str, NDArray[np.float64]]] = defaultdict(dict)
     for c in complaints:
         if c.department not in ward_dept[c.ward]:
             ward_dept[c.ward][c.department] = np.zeros(num_days, dtype=float)

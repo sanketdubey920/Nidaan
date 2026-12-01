@@ -35,3 +35,18 @@ omit = ["tests/*", ".venv/*"]
 [tool.coverage.report]
 fail_under = 85
 show_missing = true
+
+[tool.mypy]
+python_version = "3.13"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+ignore_missing_imports = true
+exclude = ["^(tests|alembic)/"]
+
+[[tool.mypy.overrides]]
+module = ["core.*", "services.*"]
+strict = true

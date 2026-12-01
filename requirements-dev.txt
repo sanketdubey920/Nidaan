@@ -5,3 +5,7 @@ ruff==0.8.6
 black==24.10.0
 beautifulsoup4==4.12.3
 pip-audit==2.7.3
+mypy==2.4.1
+types-PyYAML==6.0.12.20261122
+vulture==2.16
+hypothesis==6.170.27

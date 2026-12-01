@@ -12,7 +12,7 @@ export interface ComplaintItem {
   text: string;
 }
 
-export interface RelatedComplaintPreview {
+interface RelatedComplaintPreview {
   complaint_id: string;
   submission_date: string;
   status: string;
@@ -34,7 +34,7 @@ export interface ComplaintDetail {
   related_complaints: RelatedComplaintPreview[];
 }
 
-export interface IssueCaseRow {
+interface IssueCaseRow {
   issue_id: string;
   title: string;
   department: string;
@@ -49,7 +49,7 @@ export interface IssueCaseRow {
   created_date: string;
 }
 
-export interface IssueCaseSummary {
+interface IssueCaseSummary {
   total: number;
   high_priority: number;
   under_investigation: number;

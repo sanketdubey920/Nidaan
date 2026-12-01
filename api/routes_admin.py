@@ -43,7 +43,7 @@ class AdminUserCreate(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def _check_password_bytes(cls, value: str) -> str:
+    def _check_password_bytes(_cls, value: str) -> str:
         return validate_password_max_bytes(value)
 
 
@@ -60,7 +60,7 @@ class AdminUserPatch(BaseModel):
 
     @field_validator("new_password")
     @classmethod
-    def _check_new_password_bytes(cls, value: str | None) -> str | None:
+    def _check_new_password_bytes(_cls, value: str | None) -> str | None:
         return validate_password_max_bytes(value) if value is not None else None
 
 

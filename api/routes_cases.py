@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import cast
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.engine import EngineState
 from app.security import PostRateLimiter
 from models.schemas import FeedbackEntry, FeedbackRequest, IssueCase
 
@@ -13,10 +15,14 @@ router = APIRouter(prefix="/api", tags=["cases"])
 _rate_limiter = PostRateLimiter()
 
 
+def _engine(request: Request) -> EngineState:
+    return cast(EngineState, request.app.state.engine)
+
+
 @router.get("/health")
 def health(request: Request) -> dict[str, object]:
     """Return service health and dataset status."""
-    state = request.app.state.engine
+    state = _engine(request)
     return {
         "status": "ok",
         "complaints_loaded": len(state.complaints),
@@ -28,7 +34,7 @@ def health(request: Request) -> dict[str, object]:
 @router.get("/cases", response_model=list[IssueCase])
 def list_cases(request: Request, ward: str | None = None) -> list[IssueCase]:
     """List Issue Cases sorted by transparent priority score."""
-    state = request.app.state.engine
+    state = _engine(request)
     if ward:
         return [c for c in state.cases if c.ward == ward]
     return state.cases
@@ -37,7 +43,7 @@ def list_cases(request: Request, ward: str | None = None) -> list[IssueCase]:
 @router.get("/cases/{case_id}", response_model=IssueCase)
 def get_case(case_id: str, request: Request) -> IssueCase:
     """Retrieve a single Issue Case by ID."""
-    case = request.app.state.engine.get_case(case_id)
+    case = _engine(request).get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found.")
     return case
@@ -49,7 +55,7 @@ def submit_feedback(
 ) -> FeedbackEntry:
     """Record officer Accept/Reject decision with reason and timestamp."""
     _rate_limiter.check(request)
-    state = request.app.state.engine
+    state = _engine(request)
     case = state.get_case(case_id)
     if case is None:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found.")

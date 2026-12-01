@@ -2,9 +2,9 @@ name: NIDAAN CI
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "hardening"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "hardening"]
 
 jobs:
   quality-and-tests:
@@ -23,9 +23,15 @@ jobs:
         run: ruff check .
       - name: Black format check
         run: black --check .
-      - name: Run tests with coverage gate (>=85%)
-        run: pytest --cov=app --cov=api --cov=core --cov=models --cov-fail-under=85
-      - name: Security dependency audit
+      - name: Mypy type check
+        run: mypy .
+      - name: Vulture dead code check
+        run: vulture app api core database models services --min-confidence 80
+      - name: Run pytest with branch coverage gate
+        run: pytest --cov --cov-branch
+      - name: Run ML evaluation benchmark
+        run: python -m scripts.evaluate
+      - name: Security dependency audit (runtime)
         run: pip-audit -r requirements.txt
 
   frontend-ci:
@@ -42,9 +48,33 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: TypeScript type check
+        run: npx tsc --noEmit
+      - name: Dead export check
+        run: npx knip --no-exit-code
       - name: Run frontend unit & accessibility tests
-        run: npx vitest run
-      - name: TypeScript & Vite production build
+        run: npx vitest run --coverage
+      - name: Production Vite build
         run: npm run build
       - name: Frontend security dependency audit
         run: npm audit --audit-level=high
+
+  docker-smoke:
+    needs: [quality-and-tests, frontend-ci]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack and wait for backend health
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health > /dev/null; then
+              break
+            fi
+            sleep 2
+          done
+      - name: Run end-to-end smoke check against Docker stack
+        run: python scripts/smoke.py --base-url http://127.0.0.1:8000 --frontend-url http://127.0.0.1:3000
+      - name: Tear down Docker stack
+        if: always()
+        run: docker compose down -v

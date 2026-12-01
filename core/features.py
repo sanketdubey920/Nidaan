@@ -7,8 +7,10 @@ n-gram + double-weighted concept-tag backend with zero runtime model downloads.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import cast
 
 import numpy as np
+from numpy.typing import NDArray
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize as sk_normalize
 
@@ -20,11 +22,11 @@ class EmbeddingBackend(ABC):
     """Abstract interface for text vectorisation backends."""
 
     @abstractmethod
-    def fit_transform(self, texts: list[str]) -> np.ndarray:
+    def fit_transform(self, texts: list[str]) -> NDArray[np.float32]:
         """Fit on corpus texts and return L2-normalised feature matrix."""
 
     @abstractmethod
-    def transform(self, texts: list[str]) -> np.ndarray:
+    def transform(self, texts: list[str]) -> NDArray[np.float32]:
         """Transform new texts into L2-normalised feature matrix."""
 
 
@@ -57,7 +59,7 @@ class TfidfConceptBackend(EmbeddingBackend):
         tag_strings = [" ".join(extract_concept_tags(t)) for t in texts]
         return norm_texts, tag_strings
 
-    def fit_transform(self, texts: list[str]) -> np.ndarray:
+    def fit_transform(self, texts: list[str]) -> NDArray[np.float32]:
         """Fit vectorisers on corpus and return L2-normalised dense matrix."""
         if not texts:
             self._fitted = True
@@ -67,9 +69,11 @@ class TfidfConceptBackend(EmbeddingBackend):
         tag_mat = self._tag_vec.fit_transform(tag_strings).toarray()
         combined = np.hstack([char_mat, tag_mat * self.concept_weight])
         self._fitted = True
-        return sk_normalize(combined, norm="l2").astype(np.float32)
+        return cast(
+            NDArray[np.float32], sk_normalize(combined, norm="l2").astype(np.float32)
+        )
 
-    def transform(self, texts: list[str]) -> np.ndarray:
+    def transform(self, texts: list[str]) -> NDArray[np.float32]:
         """Transform unseen texts using fitted vectorisers."""
         if not self._fitted:
             raise RuntimeError("TfidfConceptBackend must be fitted before transform().")
@@ -79,10 +83,14 @@ class TfidfConceptBackend(EmbeddingBackend):
         char_mat = self._char_vec.transform(norm_texts).toarray()
         tag_mat = self._tag_vec.transform(tag_strings).toarray()
         combined = np.hstack([char_mat, tag_mat * self.concept_weight])
-        return sk_normalize(combined, norm="l2").astype(np.float32)
+        return cast(
+            NDArray[np.float32], sk_normalize(combined, norm="l2").astype(np.float32)
+        )
 
 
-def cosine_similarity_pair(vec_a: np.ndarray, vec_b: np.ndarray) -> float:
+def cosine_similarity_pair(
+    vec_a: NDArray[np.float32], vec_b: NDArray[np.float32]
+) -> float:
     """Compute cosine similarity between two L2-normalised vectors."""
     denom = float(np.linalg.norm(vec_a) * np.linalg.norm(vec_b))
     if denom == 0.0:

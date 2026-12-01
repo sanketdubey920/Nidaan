@@ -318,7 +318,7 @@ def analyst_data_quality(
     missing_remarks = sum(
         1 for c in complaints if c.status == "CLOSED" and not c.closure_remark.strip()
     )
-    seen_texts: dict[str, int] = defaultdict(int)
+    seen_texts: dict[tuple[str, str, str], int] = defaultdict(int)
     for c in complaints:
         seen_texts[(c.ward, c.complainant_hash, c.text[:60])] += 1
     exact_dups = sum(cnt - 1 for cnt in seen_texts.values() if cnt > 1)

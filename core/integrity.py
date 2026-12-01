@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 import numpy as np
+from numpy.typing import NDArray
 
 from app.config import (
     BOOMERANG_COSINE_THRESHOLD,
@@ -41,7 +42,7 @@ def _cis_band(score: float) -> str:
 def _compute_unit_boomerang_rate(
     unit_indices: list[int],
     complaints: list[ComplaintRecord],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     all_ward_service_indices: dict[tuple[str, str], list[int]],
 ) -> float:
     """Compute boomerangs / resolved for a unit."""
@@ -105,7 +106,7 @@ def _compute_template_remark_rate(closed_items: list[ComplaintRecord]) -> float:
 def _compute_mismatch_rate(
     unit_indices: list[int],
     complaints: list[ComplaintRecord],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     backend: EmbeddingBackend,
 ) -> float:
     """Compute share of RESOLVED complaints with cosine(remark, complaint) < 0.15."""
@@ -126,7 +127,7 @@ def _compute_mismatch_rate(
 
 def compute_integrity_scores(
     complaints: list[ComplaintRecord],
-    vectors: np.ndarray,
+    vectors: NDArray[np.float32],
     backend: EmbeddingBackend,
 ) -> list[IntegrityUnitScore]:
     """Compute Closure Integrity Score per (department, ward unit) with k-anonymity."""

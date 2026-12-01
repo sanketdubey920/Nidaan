@@ -147,7 +147,7 @@ class LoginRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def _check_login_password_bytes(cls, value: str) -> str:
+    def _check_login_password_bytes(_cls, value: str) -> str:
         return validate_password_max_bytes(value)
 
 
@@ -178,7 +178,7 @@ class ChangePasswordRequest(BaseModel):
 
     @field_validator("current_password", "new_password")
     @classmethod
-    def _check_password_bytes(cls, value: str) -> str:
+    def _check_password_bytes(_cls, value: str) -> str:
         return validate_password_max_bytes(value)
 
 
